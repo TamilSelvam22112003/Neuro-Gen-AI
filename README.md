@@ -1,56 +1,55 @@
-# Neuro-Gen AI
+# Neuro-Gen AI — Android prototype
 
-AI-assisted neurological developmental support for caregivers and clinicians.
+Flutter Android application for caregiver-led developmental support, educational AI assistance and account-based progress journaling.
 
-> **Safety boundary:** This MVP provides educational and organizational support only. It does not diagnose, prescribe, interpret symptoms as a diagnosis, or replace a qualified clinician. Do not use it for emergencies.
+## Clinical and privacy boundary
+This is an early prototype, not a medical device or clinically validated product. A two-minute front-camera session cannot reliably diagnose or classify neurological conditions. Camera onboarding is optional, requires an explicit user action, displays a live preview only, and does not record, upload, recognize faces, track eyes, infer diagnoses or initiate treatment. Support areas are selected by the user. AI responses are educational only and must not diagnose, prescribe or change treatment.
 
-## MVP scope
-- Caregiver dashboard and child profiles (local demo data in this first frontend iteration).
-- Developmental observation and progress tracking.
-- Clinician-reviewed activity library placeholder.
-- AI caregiver information assistant through a FastAPI backend.
-- Provider adapter interface: OpenAI initially, Claude can be added without changing the UI.
-- Safety notice and emergency escalation language.
+Do not use real patient or child-identifiable information with this prototype. Before any pilot, obtain clinical, privacy, security and regulatory review; implement verified guardian consent and production-grade controls.
 
-## Architecture
-- `frontend/`: React + Vite web client.
-- `backend/`: FastAPI API and provider adapter.
-- PostgreSQL is the intended persistent database; this starter keeps demo records in browser memory/local state and does not store real patient data.
+## Included
+- Flutter Android application and safety-first onboarding.
+- Email registration/sign-in against FastAPI.
+- Optional two-minute front-camera live preview, with no recording/upload.
+- User-selected support areas: communication, movement, learning/attention, daily living, general wellbeing.
+- Server-side OpenAI assistant integration.
+- Account-based progress entries and descriptive history summaries.
+- GitHub Actions workflow for debug APK build.
 
-## Run locally
+## Build
+Install Flutter 3.27+ and Android SDK:
+```bash
+flutter create --platforms=android --org com.neurogenai --project-name neuro_gen_ai .
+flutter pub get
+flutter analyze
+flutter test
+flutter build apk --debug
+```
+APK: `build/app/outputs/flutter-apk/app-debug.apk`. GitHub Actions uploads the APK as an artifact after a successful run. Debug APK is for testing, not Play Store release.
 
-### Backend
+## Backend
 ```bash
 cd backend
 python -m venv .venv
 # Windows: .venv\\Scripts\\activate
-# macOS/Linux: source .venv/bin/activate
+# Linux/macOS: source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
-# Add OPENAI_API_KEY to .env to enable live AI responses.
-uvicorn app.main:app --reload --port 8000
+# Set JWT_SECRET to a long random secret; optionally set OPENAI_API_KEY.
+uvicorn app:app --host 0.0.0.0 --port 8000
 ```
-
-### Frontend
+Android emulator default API URL is `http://10.0.2.2:8000`. For a physical phone use:
 ```bash
-cd frontend
-npm install
-npm run dev
+flutter run --dart-define=API_URL=http://YOUR_COMPUTER_LAN_IP:8000
 ```
-Open the Vite URL shown in the terminal. Set `VITE_API_URL=http://localhost:8000` in `frontend/.env.local` if the backend runs elsewhere.
+Do not expose this development server publicly. Production requires HTTPS.
 
-## Configuration
-- `OPENAI_API_KEY`: optional; without it the API returns a safe demo response.
-- `OPENAI_MODEL`: defaults to `gpt-4.1-mini`.
-- `AI_PROVIDER`: currently `openai`; provider abstraction is isolated in `backend/app/ai.py`.
-- `CORS_ORIGINS`: comma-separated allowed frontend origins.
+## Next milestones
+1. Production-grade authentication, verified guardian consent, PostgreSQL, encryption, audit events, rate limits, account recovery and data deletion.
+2. Dependent profiles with strict role-based access and data minimization.
+3. Clinician-reviewed content and RAG with traceable sources.
+4. Clinician portal and consented sharing.
+5. Clinical safety, privacy, penetration, accessibility and regulatory validation before a real pilot.
+6. Add Claude/Gemini provider adapters after contractual/privacy review.
 
-## Before any real-world pilot
-1. Obtain clinical review from pediatric neurologists, developmental pediatricians, and speech/occupational therapists.
-2. Complete privacy, security, consent, retention, and regulatory assessments applicable in India.
-3. Implement authenticated accounts, verified parental consent, role-based access, audit logs, encryption, backups, and a production database.
-4. Validate all content and workflows with clinicians and caregivers.
-5. Do not upload identifiable patient data or use real patient records with this starter.
-
-## Status
-Starter MVP scaffold. Not clinically validated or production-ready.
+**Status:** Prototype scaffold; not clinically validated or production-ready; not approved for diagnosis or treatment.

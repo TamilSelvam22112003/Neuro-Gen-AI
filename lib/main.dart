@@ -49,7 +49,7 @@ class _AuthPageState extends State<AuthPage>{
   const SizedBox(height:12),TextField(controller:password,obscureText:true,decoration:const InputDecoration(labelText:'Password (minimum 10 characters)')),
   if(error!=null)Padding(padding:const EdgeInsets.only(top:12),child:Text(error!,style:const TextStyle(color:Colors.red))),
   const SizedBox(height:18),FilledButton(onPressed:busy?null:submit,child:Text(busy?'Please wait':signup?'Create account':'Sign in')),
-  TextButton(onPressed:()=>setState(()=>{signup=!signup,error=null}),child:Text(signup?'Already registered? Sign in':'New user? Create account')),
+  TextButton(onPressed:()=>setState((){signup=!signup;error=null;}),child:Text(signup?'Already registered? Sign in':'New user? Create account')),
   const Text('Prototype only: do not enter identifiable child medical information.',textAlign:TextAlign.center,style:TextStyle(fontSize:12,color:Colors.black54))
  ]));
 }
@@ -106,7 +106,7 @@ class _AssistantState extends State<Assistant>{
  @override void dispose(){input.dispose();super.dispose();}
  @override Widget build(BuildContext context)=>Column(children:[
   const Padding(padding:EdgeInsets.all(15),child:Text('Caregiver information assistant',style:TextStyle(fontWeight:FontWeight.w800,fontSize:18))),
-  Expanded(child:ListView(padding:const EdgeInsets.all(12),children:messages.map((m)=>Align(alignment:m['role']=='user'?Alignment.centerRight:Alignment.centerLeft,child:Container(margin:const EdgeInsets.only(bottom:9),padding:const EdgeInsets.all(13),constraints:const BoxConstraints(maxWidth:310),decoration:BoxDecoration(color:m['role']=='user'?teal.withValues(alpha:.12):Colors.white,borderRadius:BorderRadius.circular(15)),child:Text(m['text']!)))).toList())),
+  Expanded(child:ListView(padding:const EdgeInsets.all(12),children:messages.map((m)=>Align(alignment:m['role']=='user'?Alignment.centerRight:Alignment.centerLeft,child:Container(margin:const EdgeInsets.only(bottom:9),padding:const EdgeInsets.all(13),constraints:const BoxConstraints(maxWidth:310),decoration:BoxDecoration(color:m['role']=='user'?teal.withOpacity(.12):Colors.white,borderRadius:BorderRadius.circular(15)),child:Text(m['text']!)))).toList())),
   Padding(padding:const EdgeInsets.all(10),child:Row(children:[Expanded(child:TextField(controller:input,minLines:1,maxLines:3,decoration:const InputDecoration(hintText:'Ask a general question…'))),IconButton.filled(onPressed:busy?null:send,icon:const Icon(Icons.send))])),
   const Padding(padding:EdgeInsets.only(bottom:8),child:Text('Not for emergencies, diagnosis or treatment decisions.',style:TextStyle(fontSize:11,color:Colors.black54)))
  ]);

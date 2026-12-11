@@ -3,4 +3,4 @@ uvicorn[standard]==0.34.0
 pydantic==2.10.4
 email-validator==2.2.0
 openai>=1.59.0,<2.0.0
-python-dotenv==1.0.1\n
+python-dotenv==1.0.1

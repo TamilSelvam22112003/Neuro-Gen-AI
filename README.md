@@ -36,7 +36,7 @@ python -m venv .venv
 pip install -r requirements.txt
 cp .env.example .env
 # Set JWT_SECRET to a long random secret; optionally set OPENAI_API_KEY.
-uvicorn app:app --host 0.0.0.0 --port 8000
+uvicorn --env-file .env app:app --host 0.0.0.0 --port 8000
 ```
 Android emulator default API URL is `http://10.0.2.2:8000`. For a physical phone use:
 ```bash

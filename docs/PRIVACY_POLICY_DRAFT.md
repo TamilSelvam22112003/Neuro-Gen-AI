@@ -14,10 +14,10 @@ Neuro-Gen AI is a caregiver-support prototype offering educational information a
 ## Information the prototype may process
 
 - Account information: email address and display name.
-- Authentication data: password-derived hash and salt; the plaintext password is not intended to be stored.
+- Authentication data: password-derived hash and salt; plaintext passwords are not intended to be stored.
 - Journal information: user-selected support area, a 1–5 self-rating, free-text note and timestamp.
 - Assistant prompts: text a user submits to the educational AI assistant.
-- Camera access: only when the user explicitly starts the optional live preview. The prototype code does not record or upload camera video or images. This must be verified on each release.
+- Camera access: only when the user explicitly starts the optional live preview. The current app code does not record or upload camera video or images. This must be verified on each release.
 
 ## How information is used
 
@@ -29,7 +29,7 @@ When AI is enabled, prompt text is transmitted to OpenAI's API. The app owner mu
 
 ## Retention and deletion
 
-The current prototype does not yet provide a complete in-app account and data deletion workflow. The owner must implement and test deletion, define retention periods for database backups and processor-held data, and publish the verified process before launch. Do not promise immediate or complete deletion until it is technically supported by every processor and backup system.
+The app now provides an in-app account deletion action that deletes the account and its journal rows from the application database. This does not by itself establish deletion from hosting backups, logs or third-party processors. Before launch, the owner must define and publish verified retention periods and deletion procedures for backups and processor-held data, and test the complete workflow.
 
 ## Security
 

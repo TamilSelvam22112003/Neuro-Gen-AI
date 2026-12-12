@@ -1,0 +1,79 @@
+services:
+  volume-init:
+    image: alpine:3.21
+    command: ["sh", "-c", "chown -R 10001:10001 /data"]
+    user: "0:0"
+    volumes:
+      - neuro-data:/data
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    env_file:
+      - deploy/backend.env
+    environment:
+      PORT: "8000"
+      FORWARDED_ALLOW_IPS: "172.30.0.2"
+      DATABASE_PATH: /data/neuro_gen_ai.sqlite3
+    expose:
+      - "8000"
+    volumes:
+      - neuro-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      volume-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    networks:
+      app:
+        ipv4_address: 172.30.0.3
+
+  caddy:
+    image: caddy:2.10-alpine
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?Set API_DOMAIN in the root .env file}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      app:
+        ipv4_address: 172.30.0.2
+
+volumes:
+  neuro-data:
+  caddy-data:
+  caddy-config:
+
+networks:
+  app:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24

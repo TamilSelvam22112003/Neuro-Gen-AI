@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:camera/camera.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'api_service.dart';
 
 const teal=Color(0xFF087E80), navy=Color(0xFF17243A), bg=Color(0xFFF3F7F8);
@@ -21,7 +21,7 @@ class _WelcomePageState extends State<WelcomePage>{
   const Notice(icon:Icons.health_and_safety_outlined,title:'Not a diagnostic tool',body:'A two-minute camera session cannot identify a neurological condition. The app will not assign a diagnosis or treatment.'),
   const Notice(icon:Icons.family_restroom,title:'Caregiver-led',body:'For a child, a parent or authorized guardian must provide consent and supervise use.'),
   CheckboxListTile(value:privacy,onChanged:(v)=>setState(()=>privacy=v??false),title:const Text('I understand the privacy and safety notice.'),contentPadding:EdgeInsets.zero),
-  CheckboxListTile(value:guardian,onChanged:(v)=>setState(()=>guardian=v??false),title:const Text('I am an adult user or the child’s parent/authorized guardian.'),contentPadding:EdgeInsets.zero),
+  CheckboxListTile(value:guardian,onChanged:(v)=>setState(()=>guardian=v??false),title:const Text('I am at least 18 years old and will use this app as an adult caregiver.'),contentPadding:EdgeInsets.zero),
   SwitchListTile(value:camera,onChanged:(v)=>setState(()=>camera=v),title:const Text('Enable optional guided camera check-in'),subtitle:const Text('You choose when to start it; no automated disorder classification.'),contentPadding:EdgeInsets.zero),
   const SizedBox(height:12),
   FilledButton(
@@ -66,7 +66,7 @@ class HomePage extends StatefulWidget{final ApiService api;final bool cameraEnab
 class _HomePageState extends State<HomePage>{
  int index=0;String focus='Communication';
  @override Widget build(BuildContext context){
-  final pages=[Dashboard(api:widget.api,focus:focus,onFocus:(v)=>setState(()=>focus=v),cameraEnabled:widget.cameraEnabled),Assistant(api:widget.api),ProgressPage(api:widget.api),Profile(focus:focus,onSignOut:()=>Navigator.pushAndRemoveUntil(context,MaterialPageRoute(builder:(_)=>const WelcomePage()),(_)=>false))];
+  final pages=[Dashboard(api:widget.api,focus:focus,onFocus:(v)=>setState(()=>focus=v),cameraEnabled:widget.cameraEnabled),Assistant(api:widget.api),ProgressPage(api:widget.api),Profile(api:widget.api,focus:focus,onSignOut:()=>Navigator.pushAndRemoveUntil(context,MaterialPageRoute(builder:(_)=>const WelcomePage()),(_)=>false),onAccountDeleted:()=>Navigator.pushAndRemoveUntil(context,MaterialPageRoute(builder:(_)=>const WelcomePage()),(_)=>false))];
   return Scaffold(appBar:AppBar(title:const Text('Neuro-Gen AI',style:TextStyle(fontWeight:FontWeight.w800)),actions:const [Padding(padding:EdgeInsets.only(right:18),child:Icon(Icons.health_and_safety_outlined,color:teal))]),body:pages[index],bottomNavigationBar:NavigationBar(selectedIndex:index,onDestinationSelected:(v)=>setState(()=>index=v),destinations:const[NavigationDestination(icon:Icon(Icons.home_outlined),label:'Home'),NavigationDestination(icon:Icon(Icons.chat_outlined),label:'AI assistant'),NavigationDestination(icon:Icon(Icons.insights_outlined),label:'Progress'),NavigationDestination(icon:Icon(Icons.person_outline),label:'Profile')]));
  }
 }
@@ -115,6 +115,7 @@ class _AssistantState extends State<Assistant>{
  @override void dispose(){input.dispose();super.dispose();}
  @override Widget build(BuildContext context)=>Column(children:[
   const Padding(padding:EdgeInsets.all(15),child:Text('Caregiver information assistant',style:TextStyle(fontWeight:FontWeight.w800,fontSize:18))),
+  const Padding(padding:EdgeInsets.symmetric(horizontal:15),child:Text('When enabled, your message is sent to OpenAI through the app server to generate an educational reply. Do not include names, contact details or identifying health information. Replies are not medical advice.',style:TextStyle(fontSize:12,color:Colors.black54))),
   Expanded(child:ListView(padding:const EdgeInsets.all(12),children:messages.map((m)=>Align(alignment:m['role']=='user'?Alignment.centerRight:Alignment.centerLeft,child:Container(margin:const EdgeInsets.only(bottom:9),padding:const EdgeInsets.all(13),constraints:const BoxConstraints(maxWidth:310),decoration:BoxDecoration(color:m['role']=='user'?teal.withValues(alpha: .12):Colors.white,borderRadius:BorderRadius.circular(15)),child:Text(m['text']!)))).toList())),
   Padding(padding:const EdgeInsets.all(10),child:Row(children:[Expanded(child:TextField(controller:input,minLines:1,maxLines:3,decoration:const InputDecoration(hintText:'Ask a general question…'))),IconButton.filled(onPressed:busy?null:send,icon:const Icon(Icons.send))])),
   const Padding(padding:EdgeInsets.only(bottom:8),child:Text('Not for emergencies, diagnosis or treatment decisions.',style:TextStyle(fontSize:11,color:Colors.black54)))
@@ -126,7 +127,7 @@ class _EntryPageState extends State<EntryPage>{
  Future<void> save()async{setState(()=>busy=true);try{await widget.api.addProgress(area,rating,note.text.trim());if(mounted)Navigator.pop(context);}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>busy=false);}}
  @override void dispose(){note.dispose();super.dispose();}
  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Progress check-in')),body:ListView(padding:const EdgeInsets.all(20),children:[
-  DropdownButtonFormField<String>(value:area,decoration:const InputDecoration(labelText:'Support area'),items:['Communication','Movement','Learning & attention','Daily living','General wellbeing'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setState(()=>area=v??area)),
+  DropdownButtonFormField<String>(initialValue:area,decoration:const InputDecoration(labelText:'Support area'),items:['Communication','Movement','Learning & attention','Daily living','General wellbeing'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setState(()=>area=v??area)),
   const SizedBox(height:20),Text('Personal rating: $rating / 5',style:const TextStyle(fontWeight:FontWeight.bold)),Slider(value:rating.toDouble(),min:1,max:5,divisions:4,onChanged:(v)=>setState(()=>rating=v.round())),
   const Text('This is a personal check-in, not a clinical score.',style:TextStyle(fontSize:12,color:Colors.black54)),const SizedBox(height:16),
   TextField(controller:note,maxLines:4,decoration:const InputDecoration(hintText:'What did you notice? Avoid names and identifiers.')),
@@ -153,9 +154,31 @@ class _ProgressPageState extends State<ProgressPage>{
   ]);
  });
 }
-class Profile extends StatelessWidget{final String focus;final VoidCallback onSignOut;const Profile({super.key,required this.focus,required this.onSignOut});@override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(20),children:[
- const CircleAvatar(radius:34,child:Icon(Icons.person_outline,size:35)),const SizedBox(height:12),const Center(child:Text('Account & preferences',style:TextStyle(fontSize:21,fontWeight:FontWeight.w800))),
- const SizedBox(height:20),const Text('Current support area',style:TextStyle(fontWeight:FontWeight.bold)),Text(focus),
- const SizedBox(height:20),const Text('Privacy & safety',style:TextStyle(fontWeight:FontWeight.bold)),const Text('Camera use is optional. This prototype does not record or upload video. Progress entries are self-reported observations. Do not enter identifiable child health data.',style:TextStyle(color:Colors.black54,height:1.5)),
- const SizedBox(height:20),OutlinedButton.icon(onPressed:onSignOut,icon:const Icon(Icons.logout),label:const Text('Sign out'))
-]);}
+class Profile extends StatelessWidget{
+ final ApiService api;
+ final String focus;
+ final VoidCallback onSignOut;
+ final VoidCallback onAccountDeleted;
+ const Profile({super.key,required this.api,required this.focus,required this.onSignOut,required this.onAccountDeleted});
+ Future<void> _deleteAccount(BuildContext context) async {
+  final confirmed=await showDialog<bool>(context:context,builder:(dialogContext)=>AlertDialog(
+   title:const Text('Delete account?'),
+   content:const Text('This permanently deletes this account and its saved journal entries from the application database. This action cannot be undone. Provider and backup retention may follow separate policies.'),
+   actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(dialogContext,true),child:const Text('Delete account'))],
+  ));
+  if(confirmed!=true)return;
+  try{
+   await api.deleteAccount();
+   if(context.mounted)onAccountDeleted();
+  }catch(error){
+   if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Account deletion failed: $error')));
+  }
+ }
+ @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(20),children:[
+  const CircleAvatar(radius:34,child:Icon(Icons.person_outline,size:35)),const SizedBox(height:12),const Center(child:Text('Account & preferences',style:TextStyle(fontSize:21,fontWeight:FontWeight.w800))),
+  const SizedBox(height:20),const Text('Current support area',style:TextStyle(fontWeight:FontWeight.bold)),Text(focus),
+  const SizedBox(height:20),const Text('Privacy & safety',style:TextStyle(fontWeight:FontWeight.bold)),const Text('Camera use is optional. This prototype does not record or upload video. Progress entries are self-reported observations. Do not enter identifiable child health data.',style:TextStyle(color:Colors.black54,height:1.5)),
+  const SizedBox(height:20),OutlinedButton.icon(onPressed:onSignOut,icon:const Icon(Icons.logout),label:const Text('Sign out')),
+  const SizedBox(height:12),TextButton.icon(onPressed:()=>_deleteAccount(context),icon:const Icon(Icons.delete_outline,color:Colors.red),label:const Text('Delete account and journal data',style:TextStyle(color:Colors.red))),
+ ]);
+}

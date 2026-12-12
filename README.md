@@ -14,7 +14,7 @@ Do not use real patient or child-identifiable information with this prototype. B
 - User-selected support areas: communication, movement, learning/attention, daily living, general wellbeing.
 - Server-side OpenAI assistant integration.
 - Account-based progress entries and descriptive history summaries.
-- GitHub Actions workflow for debug APK build.
+- GitHub Actions validation workflow and signed APK publishing through GitHub Releases (no Play Console required).
 
 ## Build
 Install Flutter 3.27+ and Android SDK:
@@ -25,7 +25,7 @@ flutter analyze
 flutter test
 flutter build apk --debug
 ```
-APK: `build/app/outputs/flutter-apk/app-debug.apk`. GitHub Actions uploads the APK as an artifact after a successful run. Debug APK is for testing, not Play Store release.
+APK: `build/app/outputs/flutter-apk/app-debug.apk`. CI also builds a throwaway-key signed release APK to validate Gradle release configuration; that validation artifact is not for public distribution.\n\n## Download for Android\n\nPublic signed APK releases are published on the repository's **Releases** page after the owner configures the long-lived Android signing key and HTTPS backend URL in GitHub Actions. See [docs/ANDROID_GITHUB_RELEASE.md](docs/ANDROID_GITHUB_RELEASE.md). Do not install debug/validation APKs as public releases. Android may ask you to allow installation from your browser or file manager. Verify the SHA-256 checksum shown with each release asset.
 
 ## Backend
 ```bash

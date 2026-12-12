@@ -69,3 +69,67 @@ def test_login_rejects_incorrect_password(tmp_path, monkeypatch):
             json={"email": "person@example.com", "password": "wrong-password"},
         )
         assert response.status_code == 401
+
+
+def test_authentication_and_user_isolation(tmp_path, monkeypatch):
+    monkeypatch.setattr(api, "DB", tmp_path / "isolation.sqlite3")
+    monkeypatch.setattr(api, "SECRET", "test-only-secret-that-is-at-least-32-bytes")
+    api.init_db()
+
+    with TestClient(api.app) as client:
+        assert client.get("/api/v1/progress").status_code == 401
+        assert client.get(
+            "/api/v1/progress",
+            headers={"Authorization": "Bearer not.a.valid.token"},
+        ).status_code == 401
+
+        tokens = []
+        for email in ("first@example.com", "second@example.com"):
+            response = client.post(
+                "/api/v1/auth/register",
+                json={
+                    "email": email,
+                    "password": "correct-horse-battery-staple",
+                    "display_name": "Caregiver",
+                },
+            )
+            assert response.status_code == 200
+            tokens.append(response.json()["access_token"])
+
+        first_headers = {"Authorization": f"Bearer {tokens[0]}"}
+        second_headers = {"Authorization": f"Bearer {tokens[1]}"}
+        created = client.post(
+            "/api/v1/progress",
+            headers=first_headers,
+            json={"area": "Movement", "rating": 5, "note": "Private entry"},
+        )
+        assert created.status_code == 200
+
+        first_items = client.get("/api/v1/progress", headers=first_headers).json()["items"]
+        second_items = client.get("/api/v1/progress", headers=second_headers).json()["items"]
+        assert len(first_items) == 1
+        assert first_items[0]["note"] == "Private entry"
+        assert second_items == []
+
+
+def test_progress_rejects_out_of_range_rating(tmp_path, monkeypatch):
+    monkeypatch.setattr(api, "DB", tmp_path / "validation.sqlite3")
+    monkeypatch.setattr(api, "SECRET", "test-only-secret-that-is-at-least-32-bytes")
+    api.init_db()
+
+    with TestClient(api.app) as client:
+        registration = client.post(
+            "/api/v1/auth/register",
+            json={
+                "email": "rating@example.com",
+                "password": "correct-horse-battery-staple",
+                "display_name": "Caregiver",
+            },
+        )
+        headers = {"Authorization": f"Bearer {registration.json()['access_token']}"}
+        invalid = client.post(
+            "/api/v1/progress",
+            headers=headers,
+            json={"area": "Movement", "rating": 6, "note": ""},
+        )
+        assert invalid.status_code == 422

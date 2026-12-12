@@ -28,10 +28,11 @@ cp deploy/backend.env.example deploy/backend.env
 openssl rand -hex 32
 ```
 
-Paste the generated 64-character value into `JWT_SECRET` in `deploy/backend.env`. Set `API_DOMAIN` to the DNS hostname that points to this VM. Optionally set `OPENAI_API_KEY` in the same file; the key must remain on the server and must never be included in the Android app. Restrict permissions:
+Paste the generated 64-character value into `JWT_SECRET` in `deploy/backend.env`. Set `API_DOMAIN` in the repository-root `.env` file (copy `.env.example` to `.env`) to the DNS hostname that points to this VM. The backend secrets belong only in `deploy/backend.env`; the Caddy container receives only `API_DOMAIN`. Optionally set `OPENAI_API_KEY` in `deploy/backend.env`; the key must remain on the server and must never be included in the Android app. Restrict permissions:
 
 ```bash
 chmod 600 deploy/backend.env
+chmod 600 .env
 ```
 
 Start the service:

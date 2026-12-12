@@ -47,6 +47,22 @@ jobs:
       - name: Generate Android platform project files
         run: flutter create --platforms=android --org com.neurogenai --project-name neuro_gen_ai --no-pub .
       - uses: gradle/actions/setup-gradle@v4
+      - name: Create throwaway signing key for release-build validation
+        shell: bash
+        run: |
+          set -euo pipefail
+          keytool -genkeypair -v -keystore android/app/ci-validation.jks \
+            -storepass ci-validation-store-password -keypass ci-validation-key-password \
+            -alias ci-validation -keyalg RSA -keysize 2048 -validity 2 \
+            -dname "CN=CI Validation, OU=Build, O=Neuro-Gen-AI, L=NA, ST=NA, C=IN"
+          cat > android/key.properties <<'EOF'
+          storePassword=ci-validation-store-password
+          keyPassword=ci-validation-key-password
+          keyAlias=ci-validation
+          storeFile=ci-validation.jks
+          EOF
+          chmod 600 android/key.properties
+
       - name: Configure Android 16 target and release signing
         run: python3 tool/configure_android_release.py
       - name: Apply Android permissions and debug-only cleartext policy
@@ -89,6 +105,18 @@ jobs:
         run: docker build --tag neuro-gen-ai-api:ci .
       - name: Build debug APK
         run: flutter build apk --debug
+      - name: Build signed release APK for CI validation (not for distribution)
+        run: flutter build apk --release --dart-define=API_URL="https://api.invalid.example"
+      - name: Verify CI release APK signature
+        run: |
+          APK="build/app/outputs/flutter-apk/app-release.apk"
+          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n1)/apksigner" verify --verbose "$APK"
+      - name: Upload release validation APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: neuro-gen-ai-release-validation-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 14
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:

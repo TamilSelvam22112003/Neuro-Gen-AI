@@ -16,6 +16,9 @@ on:
         required: true
         type: string
         default: com.neurogenai.neuro_gen_ai
+concurrency:
+  group: neuro-gen-android-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
   actions: read
@@ -43,6 +46,7 @@ jobs:
           cache: true
       - name: Generate Android platform project files
         run: flutter create --platforms=android --org com.neurogenai --project-name neuro_gen_ai --no-pub .
+      - uses: gradle/actions/setup-gradle@v4
       - name: Configure Android 16 target and release signing
         run: python3 tool/configure_android_release.py
       - name: Apply Android permissions and debug-only cleartext policy

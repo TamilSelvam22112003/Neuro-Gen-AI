@@ -21,7 +21,7 @@ class _WelcomePageState extends State<WelcomePage>{
   const Notice(icon:Icons.health_and_safety_outlined,title:'Not a diagnostic tool',body:'A two-minute camera session cannot identify a neurological condition. The app will not assign a diagnosis or treatment.'),
   const Notice(icon:Icons.family_restroom,title:'Caregiver-led',body:'For a child, a parent or authorized guardian must provide consent and supervise use.'),
   CheckboxListTile(value:privacy,onChanged:(v)=>setState(()=>privacy=v??false),title:const Text('I understand the privacy and safety notice.'),contentPadding:EdgeInsets.zero),
-  CheckboxListTile(value:guardian,onChanged:(v)=>setState(()=>guardian=v??false),title:const Text('I am an adult user or the child’s parent/authorized guardian.'),contentPadding:EdgeInsets.zero),
+  CheckboxListTile(value:guardian,onChanged:(v)=>setState(()=>guardian=v??false),title:const Text('I am at least 18 years old and will use this app as an adult caregiver.'),contentPadding:EdgeInsets.zero),
   SwitchListTile(value:camera,onChanged:(v)=>setState(()=>camera=v),title:const Text('Enable optional guided camera check-in'),subtitle:const Text('You choose when to start it; no automated disorder classification.'),contentPadding:EdgeInsets.zero),
   const SizedBox(height:12),
   FilledButton(
@@ -115,6 +115,7 @@ class _AssistantState extends State<Assistant>{
  @override void dispose(){input.dispose();super.dispose();}
  @override Widget build(BuildContext context)=>Column(children:[
   const Padding(padding:EdgeInsets.all(15),child:Text('Caregiver information assistant',style:TextStyle(fontWeight:FontWeight.w800,fontSize:18))),
+  const Padding(padding:EdgeInsets.symmetric(horizontal:15),child:Text('When enabled, your message is sent to OpenAI through the app server to generate an educational reply. Do not include names, contact details or identifying health information. Replies are not medical advice.',style:TextStyle(fontSize:12,color:Colors.black54))),
   Expanded(child:ListView(padding:const EdgeInsets.all(12),children:messages.map((m)=>Align(alignment:m['role']=='user'?Alignment.centerRight:Alignment.centerLeft,child:Container(margin:const EdgeInsets.only(bottom:9),padding:const EdgeInsets.all(13),constraints:const BoxConstraints(maxWidth:310),decoration:BoxDecoration(color:m['role']=='user'?teal.withValues(alpha: .12):Colors.white,borderRadius:BorderRadius.circular(15)),child:Text(m['text']!)))).toList())),
   Padding(padding:const EdgeInsets.all(10),child:Row(children:[Expanded(child:TextField(controller:input,minLines:1,maxLines:3,decoration:const InputDecoration(hintText:'Ask a general question…'))),IconButton.filled(onPressed:busy?null:send,icon:const Icon(Icons.send))])),
   const Padding(padding:EdgeInsets.only(bottom:8),child:Text('Not for emergencies, diagnosis or treatment decisions.',style:TextStyle(fontSize:11,color:Colors.black54)))

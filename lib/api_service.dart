@@ -10,9 +10,13 @@ class ApiService {
     final uri = Uri.parse('$baseUrl$path');
     late http.Response response;
     try {
-      response = method == 'GET'
-        ? await http.get(uri, headers: headers).timeout(const Duration(seconds:20))
-        : await http.post(uri, headers: headers, body: jsonEncode(body ?? {})).timeout(const Duration(seconds:30));
+      if (method == 'GET') {
+        response = await http.get(uri, headers: headers).timeout(const Duration(seconds:20));
+      } else if (method == 'DELETE') {
+        response = await http.delete(uri, headers: headers).timeout(const Duration(seconds:30));
+      } else {
+        response = await http.post(uri, headers: headers, body: jsonEncode(body ?? {})).timeout(const Duration(seconds:30));
+      }
     } catch (_) { throw Exception('Cannot reach API server. Check API_URL and network.'); }
     final data = response.body.isEmpty ? <String,dynamic>{} : jsonDecode(response.body) as Map<String,dynamic>;
     if(response.statusCode < 200 || response.statusCode >= 300) throw Exception(data['detail']?.toString() ?? 'Request failed.');
@@ -30,4 +34,8 @@ class ApiService {
   Future<void> addProgress(String area,int rating,String note) async { await request('POST','/api/v1/progress',{'area':area,'rating':rating,'note':note}); }
   Future<String> report() async => (await request('GET','/api/v1/progress/report'))['report'].toString();
   Future<String> chat(String message) async => (await request('POST','/api/v1/assistant/chat',{'message':message}))['answer'].toString();
+  Future<void> deleteAccount() async {
+    await request('DELETE','/api/v1/account');
+    token = null;
+  }
 }

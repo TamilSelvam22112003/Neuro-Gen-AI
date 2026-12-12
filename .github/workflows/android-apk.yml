@@ -73,6 +73,17 @@ jobs:
         run: flutter analyze
       - name: Widget tests
         run: flutter test
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - name: Backend API tests
+        run: |
+          python -m pip install -r backend/requirements-dev.txt
+          python -m pytest backend/tests -q
+      - name: Build backend container
+        run: docker build --tag neuro-gen-ai-api:ci .
       - name: Build debug APK
         run: flutter build apk --debug
       - name: Upload debug APK

@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:camera/camera.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'api_service.dart';
 
 const teal=Color(0xFF087E80), navy=Color(0xFF17243A), bg=Color(0xFFF3F7F8);
@@ -127,7 +127,7 @@ class _EntryPageState extends State<EntryPage>{
  Future<void> save()async{setState(()=>busy=true);try{await widget.api.addProgress(area,rating,note.text.trim());if(mounted)Navigator.pop(context);}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>busy=false);}}
  @override void dispose(){note.dispose();super.dispose();}
  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Progress check-in')),body:ListView(padding:const EdgeInsets.all(20),children:[
-  DropdownButtonFormField<String>(value:area,decoration:const InputDecoration(labelText:'Support area'),items:['Communication','Movement','Learning & attention','Daily living','General wellbeing'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setState(()=>area=v??area)),
+  DropdownButtonFormField<String>(initialValue:area,decoration:const InputDecoration(labelText:'Support area'),items:['Communication','Movement','Learning & attention','Daily living','General wellbeing'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>setState(()=>area=v??area)),
   const SizedBox(height:20),Text('Personal rating: $rating / 5',style:const TextStyle(fontWeight:FontWeight.bold)),Slider(value:rating.toDouble(),min:1,max:5,divisions:4,onChanged:(v)=>setState(()=>rating=v.round())),
   const Text('This is a personal check-in, not a clinical score.',style:TextStyle(fontSize:12,color:Colors.black54)),const SizedBox(height:16),
   TextField(controller:note,maxLines:4,decoration:const InputDecoration(hintText:'What did you notice? Avoid names and identifiers.')),

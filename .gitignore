@@ -7,3 +7,17 @@ __pycache__/
 .env.*
 !.env.example
 .DS_Store
+
+# Flutter / Android build outputs and local signing material
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+android/.gradle/
+android/local.properties
+android/key.properties
+android/app/upload-keystore.jks
+*.jks
+*.keystore
+*.aab
+*.apk

@@ -162,6 +162,8 @@ def health():
 
 @app.post("/api/v1/auth/register")
 def register(data: Register):
+    if len(SECRET.encode()) < 32:
+        raise HTTPException(503, "Server authentication is not configured securely.")
     salt = secrets.token_bytes(16)
     password_hash = hashlib.pbkdf2_hmac(
         "sha256", data.password.encode(), salt, 310000

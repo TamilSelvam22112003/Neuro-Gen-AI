@@ -17,7 +17,7 @@ This repository includes a generic Docker image definition. It is not deployed u
 1. Put the container behind a managed HTTPS ingress with TLS 1.2+ and HSTS.
 2. Configure a health check against `/health`.
 3. Use encrypted persistent storage and tested backups with a documented retention/deletion schedule.
-4. Restrict inbound traffic to the HTTPS ingress; do not expose the database.
+4. Restrict inbound traffic to the HTTPS ingress; do not expose the database. Set `FORWARDED_ALLOW_IPS` only to the trusted ingress proxy addresses; do not use `*`.
 5. Configure rate limiting/WAF at the ingress for registration, login and assistant endpoints.
 6. Configure log redaction; never log passwords, bearer tokens, prompts containing personal data, or health notes.
 7. Implement verified email, password reset, session revocation, verified guardian/role management and production-grade account recovery before launch.

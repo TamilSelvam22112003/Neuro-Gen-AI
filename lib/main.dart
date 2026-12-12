@@ -66,7 +66,7 @@ class HomePage extends StatefulWidget{final ApiService api;final bool cameraEnab
 class _HomePageState extends State<HomePage>{
  int index=0;String focus='Communication';
  @override Widget build(BuildContext context){
-  final pages=[Dashboard(api:widget.api,focus:focus,onFocus:(v)=>setState(()=>focus=v),cameraEnabled:widget.cameraEnabled),Assistant(api:widget.api),ProgressPage(api:widget.api),Profile(focus:focus,onSignOut:()=>Navigator.pushAndRemoveUntil(context,MaterialPageRoute(builder:(_)=>const WelcomePage()),(_)=>false))];
+  final pages=[Dashboard(api:widget.api,focus:focus,onFocus:(v)=>setState(()=>focus=v),cameraEnabled:widget.cameraEnabled),Assistant(api:widget.api),ProgressPage(api:widget.api),Profile(api:widget.api,focus:focus,onSignOut:()=>Navigator.pushAndRemoveUntil(context,MaterialPageRoute(builder:(_)=>const WelcomePage()),(_)=>false),onAccountDeleted:()=>Navigator.pushAndRemoveUntil(context,MaterialPageRoute(builder:(_)=>const WelcomePage()),(_)=>false))];
   return Scaffold(appBar:AppBar(title:const Text('Neuro-Gen AI',style:TextStyle(fontWeight:FontWeight.w800)),actions:const [Padding(padding:EdgeInsets.only(right:18),child:Icon(Icons.health_and_safety_outlined,color:teal))]),body:pages[index],bottomNavigationBar:NavigationBar(selectedIndex:index,onDestinationSelected:(v)=>setState(()=>index=v),destinations:const[NavigationDestination(icon:Icon(Icons.home_outlined),label:'Home'),NavigationDestination(icon:Icon(Icons.chat_outlined),label:'AI assistant'),NavigationDestination(icon:Icon(Icons.insights_outlined),label:'Progress'),NavigationDestination(icon:Icon(Icons.person_outline),label:'Profile')]));
  }
 }
@@ -153,9 +153,31 @@ class _ProgressPageState extends State<ProgressPage>{
   ]);
  });
 }
-class Profile extends StatelessWidget{final String focus;final VoidCallback onSignOut;const Profile({super.key,required this.focus,required this.onSignOut});@override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(20),children:[
- const CircleAvatar(radius:34,child:Icon(Icons.person_outline,size:35)),const SizedBox(height:12),const Center(child:Text('Account & preferences',style:TextStyle(fontSize:21,fontWeight:FontWeight.w800))),
- const SizedBox(height:20),const Text('Current support area',style:TextStyle(fontWeight:FontWeight.bold)),Text(focus),
- const SizedBox(height:20),const Text('Privacy & safety',style:TextStyle(fontWeight:FontWeight.bold)),const Text('Camera use is optional. This prototype does not record or upload video. Progress entries are self-reported observations. Do not enter identifiable child health data.',style:TextStyle(color:Colors.black54,height:1.5)),
- const SizedBox(height:20),OutlinedButton.icon(onPressed:onSignOut,icon:const Icon(Icons.logout),label:const Text('Sign out'))
-]);}
+class Profile extends StatelessWidget{
+ final ApiService api;
+ final String focus;
+ final VoidCallback onSignOut;
+ final VoidCallback onAccountDeleted;
+ const Profile({super.key,required this.api,required this.focus,required this.onSignOut,required this.onAccountDeleted});
+ Future<void> _deleteAccount(BuildContext context) async {
+  final confirmed=await showDialog<bool>(context:context,builder:(dialogContext)=>AlertDialog(
+   title:const Text('Delete account?'),
+   content:const Text('This permanently deletes this account and its saved journal entries from the application database. This action cannot be undone. Provider and backup retention may follow separate policies.'),
+   actions:[TextButton(onPressed:()=>Navigator.pop(dialogContext,false),child:const Text('Cancel')),FilledButton(onPressed:()=>Navigator.pop(dialogContext,true),child:const Text('Delete account'))],
+  ));
+  if(confirmed!=true)return;
+  try{
+   await api.deleteAccount();
+   if(context.mounted)onAccountDeleted();
+  }catch(error){
+   if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Account deletion failed: $error')));
+  }
+ }
+ @override Widget build(BuildContext context)=>ListView(padding:const EdgeInsets.all(20),children:[
+  const CircleAvatar(radius:34,child:Icon(Icons.person_outline,size:35)),const SizedBox(height:12),const Center(child:Text('Account & preferences',style:TextStyle(fontSize:21,fontWeight:FontWeight.w800))),
+  const SizedBox(height:20),const Text('Current support area',style:TextStyle(fontWeight:FontWeight.bold)),Text(focus),
+  const SizedBox(height:20),const Text('Privacy & safety',style:TextStyle(fontWeight:FontWeight.bold)),const Text('Camera use is optional. This prototype does not record or upload video. Progress entries are self-reported observations. Do not enter identifiable child health data.',style:TextStyle(color:Colors.black54,height:1.5)),
+  const SizedBox(height:20),OutlinedButton.icon(onPressed:onSignOut,icon:const Icon(Icons.logout),label:const Text('Sign out')),
+  const SizedBox(height:12),TextButton.icon(onPressed:()=>_deleteAccount(context),icon:const Icon(Icons.delete_outline,color:Colors.red),label:const Text('Delete account and journal data',style:TextStyle(color:Colors.red))),
+ ]);
+}

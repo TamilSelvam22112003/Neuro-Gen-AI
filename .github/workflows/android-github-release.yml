@@ -61,6 +61,9 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Generate Android platform project
+        run: flutter create --platforms=android --org com.neurogenai --project-name neuro_gen_ai --no-pub .
+
       - name: Validate production endpoint and signing secrets
         shell: bash
         run: |
@@ -91,9 +94,6 @@ jobs:
           EOF
           chmod 600 android/key.properties
 
-      - name: Generate Android platform project
-        run: flutter create --platforms=android --org com.neurogenai --project-name neuro_gen_ai --no-pub .
-
       - name: Configure Android API level and signing
         run: python3 tool/configure_android_release.py
 
@@ -107,7 +107,7 @@ jobs:
         run: flutter test
 
       - name: Build signed release APK
-        run: flutter build apk --release --dart-define=API_URL="$PRODUCTION_API_URL"
+        run: flutter build apk --release --build-name="${RELEASE_TAG#v}" --build-number="$GITHUB_RUN_NUMBER" --dart-define=API_URL="$PRODUCTION_API_URL"
 
       - name: Verify APK signature and calculate checksum
         shell: bash

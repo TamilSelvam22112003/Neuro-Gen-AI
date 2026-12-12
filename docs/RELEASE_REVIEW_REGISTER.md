@@ -28,7 +28,7 @@ Status is intentionally marked NOT COMPLETED until evidence is recorded. A code 
 - [ ] Confirm no diagnostic, screening, predictive, treatment or clinical-improvement claims.
 - [ ] Verify camera flow never records, uploads, tracks eyes/faces or infers a condition.
 - [ ] Define intended users, excluded users, foreseeable misuse, complaint handling and incident response.
-- [ ] Obtain applicable India legal/regulatory review before any clinical or patient-facing claims.
+- [ ] Obtain applicable India legal/regulatory review before any clinical or patient-facing claims, including the DPDP Act 2023 and DPDP Rules 2025, child-data/consent requirements and phased commencement.
 - [ ] Do not describe the app as clinically validated or approved unless formal evidence and approvals exist.
 
 ## Play Console

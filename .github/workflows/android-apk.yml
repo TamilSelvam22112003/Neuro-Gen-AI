@@ -79,7 +79,7 @@ jobs:
           cache-dependency-path: backend/requirements*.txt
       - name: Backend API tests
         run: |
-          python -m pip install -r backend/requirements-dev.txt
+          python -m pip install -r backend/requirements.txt -r backend/requirements-dev.txt
           python -m pytest backend/tests -q
       - name: Build backend container
         run: docker build --tag neuro-gen-ai-api:ci .

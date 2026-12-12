@@ -48,8 +48,8 @@ services:
 
   caddy:
     image: caddy:2.10-alpine
-    env_file:
-      - deploy/backend.env
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?Set API_DOMAIN in the root .env file}
     ports:
       - "80:80"
       - "443:443"

@@ -23,7 +23,16 @@ class _WelcomePageState extends State<WelcomePage>{
   CheckboxListTile(value:privacy,onChanged:(v)=>setState(()=>privacy=v??false),title:const Text('I understand the privacy and safety notice.'),contentPadding:EdgeInsets.zero),
   CheckboxListTile(value:guardian,onChanged:(v)=>setState(()=>guardian=v??false),title:const Text('I am an adult user or the child’s parent/authorized guardian.'),contentPadding:EdgeInsets.zero),
   SwitchListTile(value:camera,onChanged:(v)=>setState(()=>camera=v),title:const Text('Enable optional guided camera check-in'),subtitle:const Text('You choose when to start it; no automated disorder classification.'),contentPadding:EdgeInsets.zero),
-  const SizedBox(height:12),FilledButton(onPressed:privacy&&guardian?()=>Navigator.pushReplacement(context,MaterialPageRoute(builder:(_)=>AuthPage(cameraEnabled:camera))):null,child:const Text('Continue')),
+  const SizedBox(height:12),
+  FilledButton(
+    onPressed: (privacy && guardian)
+        ? () => Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(builder: (_) => AuthPage(cameraEnabled: camera)),
+            )
+        : null,
+    child: const Text('Continue'),
+  ),
   const SizedBox(height:10),const Text('For urgent symptoms or emergencies, contact emergency medical services. Do not use this app for urgent care.',textAlign:TextAlign.center,style:TextStyle(fontSize:12,color:Colors.black54))
  ]))));
 }

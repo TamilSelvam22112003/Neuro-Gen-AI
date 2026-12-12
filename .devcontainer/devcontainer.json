@@ -1,0 +1,9 @@
+{
+  "name": "Neuro-Gen AI test server",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12",
+  "features": { "ghcr.io/devcontainers/features/github-cli:1": {} },
+  "forwardPorts": [8000],
+  "portsAttributes": { "8000": { "label": "API" } },
+  "postCreateCommand": "pip install -r backend/requirements.txt",
+  "postAttachCommand": "bash backend/codespace.sh"
+}

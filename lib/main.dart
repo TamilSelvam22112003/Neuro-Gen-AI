@@ -34,7 +34,7 @@ class _WelcomePageState extends State<WelcomePage>{
     child: const Text('Continue'),
   ),
   const SizedBox(height:10),const Text('For urgent symptoms or emergencies, contact emergency medical services. Do not use this app for urgent care.',textAlign:TextAlign.center,style:TextStyle(fontSize:12,color:Colors.black54))
- ]))));
+ ])));
 }
 class Notice extends StatelessWidget{
  final IconData icon;final String title,body;const Notice({super.key,required this.icon,required this.title,required this.body});
@@ -100,7 +100,7 @@ class _CameraPageState extends State<CameraPage>{
  @override void dispose(){timer?.cancel();camera?.dispose();super.dispose();}
  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Guided camera check-in')),body:ListView(padding:const EdgeInsets.all(17),children:[
   Container(height:225,decoration:BoxDecoration(color:navy,borderRadius:BorderRadius.circular(18)),clipBehavior:Clip.antiAlias,child:active&&camera?.value.isInitialized==true?CameraPreview(camera!):const Center(child:Icon(Icons.videocam_off_outlined,color:Colors.white70,size:55))),
-  const SizedBox(height:12),Text(active?'02:'+seconds.toString().padLeft(2,'0'):'Camera not active',textAlign:TextAlign.center,style:const TextStyle(fontSize:25,fontWeight:FontWeight.w800)),
+  const SizedBox(height:12),Text(active?'02:${seconds.toString().padLeft(2,'0')}':'Camera not active',textAlign:TextAlign.center,style:const TextStyle(fontSize:25,fontWeight:FontWeight.w800)),
   Text(status,textAlign:TextAlign.center,style:const TextStyle(color:Colors.black54)),
   const SizedBox(height:12),if(!active&&seconds==120)FilledButton(onPressed:loading?null:start,child:Text(loading?'Opening camera…':'Start 2-minute session')),if(active)OutlinedButton(onPressed:stop,child:const Text('Stop camera')),
   const SizedBox(height:16),const Text('After the session, tick what you personally observed',style:TextStyle(fontWeight:FontWeight.bold)),
@@ -115,7 +115,7 @@ class _AssistantState extends State<Assistant>{
  @override void dispose(){input.dispose();super.dispose();}
  @override Widget build(BuildContext context)=>Column(children:[
   const Padding(padding:EdgeInsets.all(15),child:Text('Caregiver information assistant',style:TextStyle(fontWeight:FontWeight.w800,fontSize:18))),
-  Expanded(child:ListView(padding:const EdgeInsets.all(12),children:messages.map((m)=>Align(alignment:m['role']=='user'?Alignment.centerRight:Alignment.centerLeft,child:Container(margin:const EdgeInsets.only(bottom:9),padding:const EdgeInsets.all(13),constraints:const BoxConstraints(maxWidth:310),decoration:BoxDecoration(color:m['role']=='user'?teal.withOpacity(.12):Colors.white,borderRadius:BorderRadius.circular(15)),child:Text(m['text']!)))).toList())),
+  Expanded(child:ListView(padding:const EdgeInsets.all(12),children:messages.map((m)=>Align(alignment:m['role']=='user'?Alignment.centerRight:Alignment.centerLeft,child:Container(margin:const EdgeInsets.only(bottom:9),padding:const EdgeInsets.all(13),constraints:const BoxConstraints(maxWidth:310),decoration:BoxDecoration(color:m['role']=='user'?teal.withValues(alpha: .12):Colors.white,borderRadius:BorderRadius.circular(15)),child:Text(m['text']!)))).toList())),
   Padding(padding:const EdgeInsets.all(10),child:Row(children:[Expanded(child:TextField(controller:input,minLines:1,maxLines:3,decoration:const InputDecoration(hintText:'Ask a general question…'))),IconButton.filled(onPressed:busy?null:send,icon:const Icon(Icons.send))])),
   const Padding(padding:EdgeInsets.only(bottom:8),child:Text('Not for emergencies, diagnosis or treatment decisions.',style:TextStyle(fontSize:11,color:Colors.black54)))
  ]);
@@ -140,15 +140,15 @@ class _ProgressPageState extends State<ProgressPage>{
  Future<void> makeReport()async{try{final r=await widget.api.report();if(mounted)setState(()=>report=r);}catch(e){if(mounted)setState(()=>report=e.toString());}}
  @override Widget build(BuildContext context)=>FutureBuilder<List<Map<String,dynamic>>>(future:future,builder:(context,s){
   if(s.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
-  if(s.hasError)return Center(child:Padding(padding:const EdgeInsets.all(20),child:Text('Unable to load progress: '+s.error.toString())));
+  if(s.hasError)return Center(child:Padding(padding:const EdgeInsets.all(20),child:Text('Unable to load progress: ${s.error}')));
   final items=s.data??[];
   return ListView(padding:const EdgeInsets.all(17),children:[
    const Text('Your progress journal',style:TextStyle(fontSize:22,fontWeight:FontWeight.w800)),
-   Text(items.length.toString()+' saved personal check-ins',style:const TextStyle(color:Colors.black54)),
+   Text('${items.length} saved personal check-ins',style:const TextStyle(color:Colors.black54)),
    const SizedBox(height:12),FilledButton.icon(onPressed:makeReport,icon:const Icon(Icons.summarize),label:const Text('Generate account summary')),
    if(report!=null)Card(child:Padding(padding:const EdgeInsets.all(15),child:Text(report!))),
    if(items.isEmpty)const Card(child:Padding(padding:EdgeInsets.all(18),child:Text('No check-ins yet. Add an entry to begin your journal.'))),
-   ...items.map((e)=>Card(child:ListTile(leading:CircleAvatar(child:Text(e['rating'].toString())),title:Text(e['area'].toString()),subtitle:Text(e['note'].toString()+'\n'+e['created_at'].toString())))),
+   ...items.map((e)=>Card(child:ListTile(leading:CircleAvatar(child:Text(e['rating'].toString())),title:Text(e['area'].toString()),subtitle:Text('${e['note']}\n${e['created_at']}')))),
    const SizedBox(height:10),const Text('The summary describes entries in your account. It does not establish clinical improvement or recommend treatment.',style:TextStyle(fontSize:12,color:Colors.black54))
   ]);
  });

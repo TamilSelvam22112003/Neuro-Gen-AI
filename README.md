@@ -48,6 +48,15 @@ Without a computer, install the APK and tap **Try offline demo** on the sign-in 
 The emulator default is `http://10.0.2.2:8000`. Run backend tests with `pip install -r requirements-dev.txt && pytest` inside `backend/`.
 Do not expose this development server publicly. Production requires HTTPS.
 
+## Google sign-in setup
+1. Add the repository secret `DEBUG_KEYSTORE_BASE64` (a base64 debug keystore: alias `androiddebugkey`, passwords `android`) so every build has the same signature. Never commit the keystore.
+2. In Google Cloud Console, configure the OAuth consent screen and add your account as a test user.
+3. Create an **Android** OAuth client: package `com.neurogenai.neuro_gen_ai`, SHA-1 of that keystore.
+4. For server accounts, also create a **Web** OAuth client. Set its ID as the Actions variable `GOOGLE_WEB_CLIENT_ID` and as `GOOGLE_CLIENT_ID` in `backend/.env`.
+5. Rebuild and reinstall the APK.
+
+Without a server address, Google sign-in only identifies the user on the phone; entries are not saved after closing the app.
+
 ## Next milestones
 1. Production-grade authentication, verified guardian consent, PostgreSQL, encryption, audit events, rate limits, account recovery and data deletion.
 2. Dependent profiles with strict role-based access and data minimization.

@@ -36,3 +36,21 @@ def test_missing_secret_saves_no_account(monkeypatch, tmp_path, attempt):
     client = load(monkeypatch, tmp_path, "")
     for _ in range(attempt):
         assert client.post("/api/v1/auth/register", json=USER).status_code == 503
+
+
+def test_google_sign_in(monkeypatch, tmp_path):
+    monkeypatch.setenv("GOOGLE_CLIENT_ID", "web-client-id")
+    client = load(monkeypatch, tmp_path, "test-secret-" * 4)
+    module = sys.modules["app"]
+    claims = {"sub": "123", "email": "g@example.com", "email_verified": True, "name": "G"}
+    monkeypatch.setattr(module, "verify_google", lambda raw: claims)
+    body = {"id_token": "x" * 40}
+    assert client.post("/api/v1/auth/google", json=body).status_code == 200
+    assert client.post("/api/v1/auth/google", json=body).status_code == 200
+    password_login = {"email": "g@example.com", "password": "anything-at-all"}
+    assert client.post("/api/v1/auth/login", json=password_login).status_code == 401
+    client.post("/api/v1/auth/register", json=USER)
+    claims.update(sub="456", email=USER["email"])
+    assert client.post("/api/v1/auth/google", json=body).status_code == 409
+    claims.update(email_verified=False)
+    assert client.post("/api/v1/auth/google", json=body).status_code == 401

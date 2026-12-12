@@ -75,7 +75,10 @@ class ApiService {
       response = method == 'GET'
         ? await http.get(uri, headers: headers).timeout(const Duration(seconds:20))
         : await http.post(uri, headers: headers, body: jsonEncode(body ?? {})).timeout(const Duration(seconds:30));
-    } catch (_) { throw Exception('Cannot reach the server at $baseUrl. Check the address and Wi-Fi.'); }
+    } catch (_) {
+      if (baseUrl == defaultUrl) throw Exception('No server is set up yet. To try the app on this phone, use "Try offline demo" below.');
+      throw Exception('Cannot reach the server at $baseUrl. Check the address and Wi-Fi.');
+    }
     var data = <String,dynamic>{};
     try {
       if (response.body.isNotEmpty) data = jsonDecode(response.body) as Map<String,dynamic>;
@@ -89,6 +92,16 @@ class ApiService {
       throw Exception(message ?? 'Request failed.');
     }
     return data;
+  }
+  /// With no server configured, Google sign-in only unlocks the on-phone journal.
+  Future<void> signInWithGoogle(String? idToken) async {
+    if (baseUrl == defaultUrl) {
+      demo = true;
+      return;
+    }
+    if (idToken == null) throw Exception('This build has no Google web client ID, so the server cannot verify the sign-in.');
+    final d=await request('POST','/api/v1/auth/google',{'id_token':idToken});
+    token=d['access_token'];
   }
   Future<void> register(String email,String password,String displayName) async {
     final d=await request('POST','/api/v1/auth/register',{'email':email,'password':password,'display_name':displayName});

@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'api_service.dart';
 
 const teal=Color(0xFF087E80), navy=Color(0xFF17243A), bg=Color(0xFFF3F7F8);
@@ -57,6 +59,22 @@ class _AuthPageState extends State<AuthPage>{
    if(!mounted)return;Navigator.pushReplacement(context,MaterialPageRoute(builder:(_)=>HomePage(api:api,cameraEnabled:widget.cameraEnabled)));
   }catch(e){if(mounted)setState(()=>error=e.toString().replaceFirst('Exception: ',''));}finally{if(mounted)setState(()=>busy=false);}
  }
+ Future<void> googleSignIn()async{
+  setState((){busy=true;error=null;connection=null;});
+  try{
+   await api.setBaseUrl(server.text);
+   const webClientId=String.fromEnvironment('GOOGLE_WEB_CLIENT_ID');
+   final google=GoogleSignIn(scopes:const ['email'],serverClientId:webClientId.isEmpty?null:webClientId);
+   await google.signOut(); // Always show the account picker.
+   final account=await google.signIn();
+   if(account==null)return; // Cancelled by the user.
+   await api.signInWithGoogle((await account.authentication).idToken);
+   if(!mounted)return;
+   if(api.demo)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Signed in as ${account.email}. Entries stay on this phone until you close the app.')));
+   Navigator.pushReplacement(context,MaterialPageRoute(builder:(_)=>HomePage(api:api,cameraEnabled:widget.cameraEnabled)));
+  }on PlatformException catch(e){if(mounted)setState(()=>error='Google sign-in failed (${e.code}). Check the OAuth setup in the README.');
+  }catch(e){if(mounted)setState(()=>error=e.toString().replaceFirst('Exception: ',''));}finally{if(mounted)setState(()=>busy=false);}
+ }
  @override void dispose(){server.dispose();email.dispose();password.dispose();name.dispose();super.dispose();}
  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Your account')),body:ListView(padding:const EdgeInsets.all(22),children:[
   Text(signup?'Create your account':'Welcome back',style:const TextStyle(fontSize:27,fontWeight:FontWeight.w800,color:navy)),
@@ -68,6 +86,7 @@ class _AuthPageState extends State<AuthPage>{
   if(connection!=null)Text(connection!,style:const TextStyle(color:teal)),
   if(error!=null)Padding(padding:const EdgeInsets.only(top:12),child:Text(error!,style:const TextStyle(color:Colors.red))),
   const SizedBox(height:18),FilledButton(onPressed:busy?null:submit,child:Text(busy?'Please wait':signup?'Create account':'Sign in')),
+  OutlinedButton.icon(onPressed:busy?null:googleSignIn,icon:const Icon(Icons.account_circle_outlined),label:const Text('Continue with Google')),
   OutlinedButton(onPressed:busy?null:(){api.demo=true;Navigator.pushReplacement(context,MaterialPageRoute(builder:(_)=>HomePage(api:api,cameraEnabled:widget.cameraEnabled)));},child:const Text('Try offline demo (no server)')),
   TextButton(onPressed:()=>setState((){signup=!signup;error=null;}),child:Text(signup?'Already registered? Sign in':'New user? Create account')),
   const Text('Prototype only: do not enter identifiable child medical information.',textAlign:TextAlign.center,style:TextStyle(fontSize:12,color:Colors.black54))

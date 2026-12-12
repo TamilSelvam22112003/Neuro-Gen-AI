@@ -19,6 +19,12 @@ void main() {
     expect(await api.chat('hello'), contains('Offline demo'));
   });
 
+  test('Google sign-in without a server stays on the phone', () async {
+    final api = ApiService();
+    await api.signInWithGoogle(null);
+    expect(api.demo, isTrue);
+  });
+
   testWidgets('safety-first onboarding renders', (tester) async {
     await tester.pumpWidget(const NeuroApp());
     expect(find.text('Support that grows with you.'), findsOneWidget);

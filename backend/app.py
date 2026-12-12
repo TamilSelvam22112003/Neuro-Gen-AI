@@ -11,6 +11,7 @@ DB=Path(os.getenv("DATABASE_PATH","neuro_gen_ai.sqlite3"))
 SECRET=os.getenv("JWT_SECRET","")
 API_KEY=os.getenv("OPENAI_API_KEY","")
 MODEL=os.getenv("OPENAI_MODEL","gpt-4.1-mini")
+GOOGLE_CLIENT_ID=os.getenv("GOOGLE_CLIENT_ID","")
 app=FastAPI(title="Neuro-Gen AI API",version="0.1.0")
 app.add_middleware(CORSMiddleware,allow_origins=os.getenv("CORS_ORIGINS","*").split(","),allow_methods=["GET","POST"],allow_headers=["*"])
 
@@ -41,6 +42,8 @@ class Register(BaseModel):
 class Login(BaseModel):
     email:EmailStr
     password:str=Field(min_length=1,max_length=128)
+class GoogleLogin(BaseModel):
+    id_token:str=Field(min_length=20,max_length=4096)
 class Entry(BaseModel):
     area:str=Field(min_length=2,max_length=60)
     rating:int=Field(ge=1,le=5)
@@ -67,6 +70,25 @@ def login(x:Login):
     candidate=hashlib.pbkdf2_hmac("sha256",x.password.encode(),bytes.fromhex(row["salt"]),310000).hex()
     if not hmac.compare_digest(candidate,row["pwhash"]): raise HTTPException(401,"Email or password is incorrect.")
     return {"access_token":token(row["id"]),"token_type":"bearer"}
+def verify_google(raw):
+    from google.oauth2 import id_token
+    from google.auth.transport import requests
+    return id_token.verify_oauth2_token(raw,requests.Request(),GOOGLE_CLIENT_ID)
+@app.post("/api/v1/auth/google")
+def google_login(x:GoogleLogin):
+    if not SECRET or not GOOGLE_CLIENT_ID: raise HTTPException(503,"Google sign-in is not configured on this server.")
+    try:
+        claims=verify_google(x.id_token)
+        if claims.get("email_verified") is not True: raise ValueError()
+        email=claims["email"].lower();mark="google:"+claims["sub"]
+    except Exception: raise HTTPException(401,"Google sign-in could not be verified.")
+    with connect() as c:
+        row=c.execute("SELECT id FROM users WHERE pwhash=?",(mark,)).fetchone()
+        if row: return {"access_token":token(row["id"]),"token_type":"bearer"}
+        # Never auto-link: password registration does not prove who owns an email.
+        if c.execute("SELECT 1 FROM users WHERE email=?",(email,)).fetchone(): raise HTTPException(409,"This email already has a password account. Sign in with the password.")
+        cur=c.execute("INSERT INTO users(email,name,salt,pwhash,created) VALUES(?,?,?,?,?)",(email,claims.get("name",email)[:80],"",mark,datetime.now(timezone.utc).isoformat()))
+    return {"access_token":token(cur.lastrowid),"token_type":"bearer"}
 @app.get("/api/v1/progress")
 def get_progress(uid:int=Depends(user_id)):
     with connect() as c: rows=c.execute("SELECT id,area,rating,note,created FROM progress WHERE user_id=? ORDER BY id DESC LIMIT 200",(uid,)).fetchall()

@@ -1,1 +1,4 @@
-*.sqlite3\n.venv/\n__pycache__/\n.env\n
+*.sqlite3
+.venv/
+__pycache__/
+.env

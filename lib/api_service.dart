@@ -1,21 +1,93 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiService {
-  static const baseUrl = String.fromEnvironment('API_URL', defaultValue: 'http://10.0.2.2:8000');
+  static const defaultUrl = String.fromEnvironment('API_URL', defaultValue: 'http://10.0.2.2:8000');
+  static const _urlKey = 'api_url';
+  String baseUrl = defaultUrl;
   String? token;
+  /// Offline demo: no server is contacted and entries live only in memory.
+  bool demo = false;
+  final _demoEntries = <Map<String,dynamic>>[];
   Map<String,String> get headers => {'Content-Type':'application/json', if(token != null) 'Authorization':'Bearer $token'};
 
+  /// Accepts "192.168.1.10", "192.168.1.10:8000" or a full http(s) URL.
+  static String? normalizeUrl(String input) {
+    var text = input.trim();
+    if (text.isEmpty || text.contains(' ')) return null;
+    final bare = !text.contains('://');
+    if (bare) text = 'http://$text';
+    var uri = Uri.tryParse(text);
+    if (uri == null || uri.host.isEmpty || !['http', 'https'].contains(uri.scheme)) return null;
+    if (bare && !uri.hasPort) uri = uri.replace(port: 8000);
+    return uri.toString().replaceFirst(RegExp(r'/+$'), '');
+  }
+
+  Future<void> loadBaseUrl() async {
+    final prefs = await SharedPreferences.getInstance();
+    baseUrl = prefs.getString(_urlKey) ?? defaultUrl;
+  }
+
+  Future<void> setBaseUrl(String input) async {
+    final url = normalizeUrl(input);
+    if (url == null) throw Exception('Enter a valid server address, such as 192.168.1.10:8000.');
+    baseUrl = url;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_urlKey, url);
+  }
+
+  Future<void> checkHealth() async {
+    final data = await request('GET', '/health');
+    if (data['service'] != 'neuro-gen-ai-api') throw Exception('That address is not a Neuro-Gen AI server.');
+  }
+
+  Map<String,dynamic> _demoRequest(String method, String path, Map<String,dynamic>? body) {
+    if (path == '/api/v1/progress' && method == 'GET') {
+      return {'items': List<Map<String,dynamic>>.of(_demoEntries)};
+    }
+    if (path == '/api/v1/progress') {
+      _demoEntries.insert(0, {...?body, 'id': _demoEntries.length + 1, 'created_at': DateTime.now().toIso8601String()});
+      return {'saved': true};
+    }
+    if (path == '/api/v1/progress/report') {
+      if (_demoEntries.isEmpty) return {'report': 'No personal check-ins have been recorded yet.'};
+      final groups = <String,List<int>>{};
+      for (final e in _demoEntries) {
+        groups.putIfAbsent(e['area'] as String, () => <int>[]).add(e['rating'] as int);
+      }
+      final lines = ['Demo history contains ${_demoEntries.length} personal check-ins.'];
+      groups.forEach((area, values) {
+        final average = values.reduce((a, b) => a + b) / values.length;
+        lines.add('$area: ${values.length} entries; average self-rating ${average.toStringAsFixed(1)}/5.');
+      });
+      lines.add('This is a descriptive summary only. It does not diagnose or recommend treatment.');
+      return {'report': lines.join('\n')};
+    }
+    return {'answer': 'Offline demo: the AI assistant needs a server. Please speak with a qualified professional about medical concerns.'};
+  }
+
   Future<Map<String,dynamic>> request(String method, String path, [Map<String,dynamic>? body]) async {
-    final uri = Uri.parse('$baseUrl$path');
+    if (demo) return _demoRequest(method, path, body);
     late http.Response response;
     try {
+      final uri = Uri.parse('$baseUrl$path');
       response = method == 'GET'
         ? await http.get(uri, headers: headers).timeout(const Duration(seconds:20))
         : await http.post(uri, headers: headers, body: jsonEncode(body ?? {})).timeout(const Duration(seconds:30));
-    } catch (_) { throw Exception('Cannot reach API server. Check API_URL and network.'); }
-    final data = response.body.isEmpty ? <String,dynamic>{} : jsonDecode(response.body) as Map<String,dynamic>;
-    if(response.statusCode < 200 || response.statusCode >= 300) throw Exception(data['detail']?.toString() ?? 'Request failed.');
+    } catch (_) { throw Exception('Cannot reach the server at $baseUrl. Check the address and Wi-Fi.'); }
+    var data = <String,dynamic>{};
+    try {
+      if (response.body.isNotEmpty) data = jsonDecode(response.body) as Map<String,dynamic>;
+    } catch (_) { throw Exception('Unexpected reply from server (HTTP ${response.statusCode}).'); }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final detail = data['detail'];
+      // FastAPI validation errors arrive as a list of {loc, msg}.
+      final message = detail is List
+        ? detail.map((e) => '${(e['loc'] as List).last}: ${e['msg']}').join('\n')
+        : detail?.toString();
+      throw Exception(message ?? 'Request failed.');
+    }
     return data;
   }
   Future<void> register(String email,String password,String displayName) async {

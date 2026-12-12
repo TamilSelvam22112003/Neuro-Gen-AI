@@ -38,10 +38,14 @@ cp .env.example .env
 # Set JWT_SECRET to a long random secret; optionally set OPENAI_API_KEY.
 uvicorn --env-file .env app:app --host 0.0.0.0 --port 8000
 ```
-Android emulator default API URL is `http://10.0.2.2:8000`. For a physical phone use:
-```bash
-flutter run --dart-define=API_URL=http://YOUR_COMPUTER_LAN_IP:8000
-```
+## Test on an Android phone
+Without a computer, install the APK and tap **Try offline demo** on the sign-in screen. Journal entries are kept only until you sign out or close the app, and the AI assistant is unavailable. To test with the backend:
+
+1. Start the backend as above, on a computer on the same Wi-Fi as the phone. Allow port 8000 through its firewall on the private network.
+2. In GitHub **Actions**, open a successful run, download `neuro-gen-ai-debug-apk`, unzip it and install `app-debug.apk`.
+3. On the sign-in screen, enter the computer's Wi-Fi IP as **Server address** (for example `192.168.1.10:8000`) and tap **Test connection**.
+
+The emulator default is `http://10.0.2.2:8000`. Run backend tests with `pip install -r requirements-dev.txt && pytest` inside `backend/`.
 Do not expose this development server publicly. Production requires HTTPS.
 
 ## Next milestones

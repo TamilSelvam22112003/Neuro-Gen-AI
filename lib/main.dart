@@ -42,22 +42,33 @@ class Notice extends StatelessWidget{
 }
 class AuthPage extends StatefulWidget{final bool cameraEnabled;const AuthPage({super.key,required this.cameraEnabled});@override State<AuthPage> createState()=>_AuthPageState();}
 class _AuthPageState extends State<AuthPage>{
- final api=ApiService();final email=TextEditingController(),password=TextEditingController(),name=TextEditingController();
+ final api=ApiService();final email=TextEditingController(),password=TextEditingController(),name=TextEditingController(),server=TextEditingController(text:ApiService.defaultUrl);
  bool signup=false,busy=false;String? error;
- Future<void> submit()async{
-  setState((){busy=true;error=null;});
-  try{if(signup){await api.register(email.text.trim(),password.text,name.text.trim());}else{await api.login(email.text.trim(),password.text);}
-   if(!mounted)return;Navigator.pushReplacement(context,MaterialPageRoute(builder:(_)=>HomePage(api:api,cameraEnabled:widget.cameraEnabled)));
-  }catch(e){setState(()=>error=e.toString().replaceFirst('Exception: ',''));}finally{if(mounted)setState(()=>busy=false);}
+ String? connection;
+ @override void initState(){super.initState();api.loadBaseUrl().then((_){if(mounted)server.text=api.baseUrl;});}
+ Future<void> testServer()async{
+  setState((){busy=true;error=null;connection=null;});
+  try{await api.setBaseUrl(server.text);await api.checkHealth();if(mounted){server.text=api.baseUrl;setState(()=>connection='Connected to the server.');}
+  }catch(e){if(mounted)setState(()=>error=e.toString().replaceFirst('Exception: ',''));}finally{if(mounted)setState(()=>busy=false);}
  }
- @override void dispose(){email.dispose();password.dispose();name.dispose();super.dispose();}
+ Future<void> submit()async{
+  setState((){busy=true;error=null;connection=null;});
+  try{await api.setBaseUrl(server.text);if(signup){await api.register(email.text.trim(),password.text,name.text.trim());}else{await api.login(email.text.trim(),password.text);}
+   if(!mounted)return;Navigator.pushReplacement(context,MaterialPageRoute(builder:(_)=>HomePage(api:api,cameraEnabled:widget.cameraEnabled)));
+  }catch(e){if(mounted)setState(()=>error=e.toString().replaceFirst('Exception: ',''));}finally{if(mounted)setState(()=>busy=false);}
+ }
+ @override void dispose(){server.dispose();email.dispose();password.dispose();name.dispose();super.dispose();}
  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Your account')),body:ListView(padding:const EdgeInsets.all(22),children:[
   Text(signup?'Create your account':'Welcome back',style:const TextStyle(fontSize:27,fontWeight:FontWeight.w800,color:navy)),
   const SizedBox(height:20),if(signup)TextField(controller:name,decoration:const InputDecoration(labelText:'Display name')),
   if(signup)const SizedBox(height:12),TextField(controller:email,keyboardType:TextInputType.emailAddress,decoration:const InputDecoration(labelText:'Email')),
   const SizedBox(height:12),TextField(controller:password,obscureText:true,decoration:const InputDecoration(labelText:'Password (minimum 10 characters)')),
+  const SizedBox(height:12),TextField(controller:server,keyboardType:TextInputType.url,autocorrect:false,decoration:const InputDecoration(labelText:'Server address',helperText:'Your computer’s Wi-Fi IP, e.g. 192.168.1.10:8000')),
+  Align(alignment:Alignment.centerLeft,child:TextButton.icon(onPressed:busy?null:testServer,icon:const Icon(Icons.wifi_tethering),label:const Text('Test connection'))),
+  if(connection!=null)Text(connection!,style:const TextStyle(color:teal)),
   if(error!=null)Padding(padding:const EdgeInsets.only(top:12),child:Text(error!,style:const TextStyle(color:Colors.red))),
   const SizedBox(height:18),FilledButton(onPressed:busy?null:submit,child:Text(busy?'Please wait':signup?'Create account':'Sign in')),
+  OutlinedButton(onPressed:busy?null:(){api.demo=true;Navigator.pushReplacement(context,MaterialPageRoute(builder:(_)=>HomePage(api:api,cameraEnabled:widget.cameraEnabled)));},child:const Text('Try offline demo (no server)')),
   TextButton(onPressed:()=>setState((){signup=!signup;error=null;}),child:Text(signup?'Already registered? Sign in':'New user? Create account')),
   const Text('Prototype only: do not enter identifiable child medical information.',textAlign:TextAlign.center,style:TextStyle(fontSize:12,color:Colors.black54))
  ]));
@@ -85,11 +96,14 @@ class Dashboard extends StatelessWidget{
  ]);
 }
 class CameraPage extends StatefulWidget{const CameraPage({super.key});@override State<CameraPage> createState()=>_CameraPageState();}
-class _CameraPageState extends State<CameraPage>{
+class _CameraPageState extends State<CameraPage> with WidgetsBindingObserver{
  CameraController? camera;Timer? timer;int seconds=120;bool active=false,loading=false;String status='Camera is off. Start only with the person’s agreement; children require guardian consent and supervision.';
  final observations=['Appears comfortable','Responds to familiar voice','Uses gestures or communication','Moves comfortably','Needs a break or support'];final selected=<String>{};
+ @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);}
+ // Release the camera when the app leaves the foreground.
+ @override void didChangeAppLifecycleState(AppLifecycleState state){if(state!=AppLifecycleState.resumed&&active)stop();}
  Future<void> start()async{
-  setState(()=>loading=true);
+  setState((){loading=true;seconds=120;});
   try{final list=await availableCameras();final fronts=list.where((c)=>c.lensDirection==CameraLensDirection.front);if(fronts.isEmpty)throw Exception('No front camera available.');
    final c=CameraController(fronts.first,ResolutionPreset.medium,enableAudio:false);await c.initialize();if(!mounted){await c.dispose();return;}
    camera=c;setState((){active=true;status='Guided session running. The app does not analyse or classify the person.';});
@@ -97,12 +111,12 @@ class _CameraPageState extends State<CameraPage>{
   }catch(e){setState(()=>status='Camera unavailable: $e');}finally{if(mounted)setState(()=>loading=false);}
  }
  void stop(){timer?.cancel();camera?.dispose();camera=null;setState((){active=false;status='Session stopped by user.';});}
- @override void dispose(){timer?.cancel();camera?.dispose();super.dispose();}
+ @override void dispose(){WidgetsBinding.instance.removeObserver(this);timer?.cancel();camera?.dispose();super.dispose();}
  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Guided camera check-in')),body:ListView(padding:const EdgeInsets.all(17),children:[
   Container(height:225,decoration:BoxDecoration(color:navy,borderRadius:BorderRadius.circular(18)),clipBehavior:Clip.antiAlias,child:active&&camera?.value.isInitialized==true?CameraPreview(camera!):const Center(child:Icon(Icons.videocam_off_outlined,color:Colors.white70,size:55))),
-  const SizedBox(height:12),Text(active?'02:${seconds.toString().padLeft(2,'0')}':'Camera not active',textAlign:TextAlign.center,style:const TextStyle(fontSize:25,fontWeight:FontWeight.w800)),
+  const SizedBox(height:12),Text(active?'${(seconds~/60).toString().padLeft(2,'0')}:${(seconds%60).toString().padLeft(2,'0')}':'Camera not active',textAlign:TextAlign.center,style:const TextStyle(fontSize:25,fontWeight:FontWeight.w800)),
   Text(status,textAlign:TextAlign.center,style:const TextStyle(color:Colors.black54)),
-  const SizedBox(height:12),if(!active&&seconds==120)FilledButton(onPressed:loading?null:start,child:Text(loading?'Opening camera…':'Start 2-minute session')),if(active)OutlinedButton(onPressed:stop,child:const Text('Stop camera')),
+  const SizedBox(height:12),if(!active)FilledButton(onPressed:loading?null:start,child:Text(loading?'Opening camera…':'Start 2-minute session')),if(active)OutlinedButton(onPressed:stop,child:const Text('Stop camera')),
   const SizedBox(height:16),const Text('After the session, tick what you personally observed',style:TextStyle(fontWeight:FontWeight.bold)),
   ...observations.map((o)=>CheckboxListTile(value:selected.contains(o),onChanged:(v)=>setState(()=>v==true?selected.add(o):selected.remove(o)),title:Text(o),contentPadding:EdgeInsets.zero,controlAffinity:ListTileControlAffinity.leading)),
   const Text('This is not clinical assessment. The app does not record, save, transmit, track eyes, recognize faces or infer a condition.',style:TextStyle(fontSize:12,color:Colors.black54))

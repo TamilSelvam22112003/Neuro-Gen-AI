@@ -16,7 +16,7 @@ def test_registration_progress_report_and_account_deletion(tmp_path, monkeypatch
         registration = client.post(
             "/api/v1/auth/register",
             json={
-                "email": "caregiver@example.test",
+                "email": "caregiver@example.com",
                 "password": "correct-horse-battery-staple",
                 "display_name": "Caregiver",
             },
@@ -59,13 +59,13 @@ def test_login_rejects_incorrect_password(tmp_path, monkeypatch):
         client.post(
             "/api/v1/auth/register",
             json={
-                "email": "person@example.test",
+                "email": "person@example.com",
                 "password": "correct-horse-battery-staple",
                 "display_name": "Person",
             },
         )
         response = client.post(
             "/api/v1/auth/login",
-            json={"email": "person@example.test", "password": "wrong-password"},
+            json={"email": "person@example.com", "password": "wrong-password"},
         )
         assert response.status_code == 401

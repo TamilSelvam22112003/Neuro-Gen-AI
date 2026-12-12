@@ -59,17 +59,25 @@ def register(x:Register):
     salt=secrets.token_bytes(16);pw=hashlib.pbkdf2_hmac("sha256",x.password.encode(),salt,310000).hex()
     try:
         with connect() as c:
-            cur=c.execute("INSERT INTO users(email,name,salt,pwhash,created) VALUES(?,?,?,?,?)",(x.email.lower(),x.display_name.strip(),salt.hex(),pw,datetime.now(timezone.utc).isoformat()))
+            cur=c.execute("INSERT INTO users(id,email,name,salt,pwhash,created) VALUES(?,?,?,?,?,?)",(secrets.randbits(53),x.email.lower(),x.display_name.strip(),salt.hex(),pw,datetime.now(timezone.utc).isoformat()))
             uid=cur.lastrowid
     except sqlite3.IntegrityError: raise HTTPException(409,"Email already registered.")
     return {"access_token":token(uid),"token_type":"bearer"}
+FAILED={}
+def throttle(email):
+    recent=[t for t in FAILED.get(email,[]) if time.time()-t<300];FAILED[email]=recent
+    if len(recent)>=5: raise HTTPException(429,"Too many failed attempts. Wait 5 minutes.")
+    return recent
 @app.post("/api/v1/auth/login")
 def login(x:Login):
+    recent=throttle(x.email.lower())
     with connect() as c: row=c.execute("SELECT * FROM users WHERE email=?",(x.email.lower(),)).fetchone()
-    if not row: raise HTTPException(401,"Email or password is incorrect.")
+    if not row: recent.append(time.time()); raise HTTPException(401,"Email or password is incorrect.")
     candidate=hashlib.pbkdf2_hmac("sha256",x.password.encode(),bytes.fromhex(row["salt"]),310000).hex()
-    if not hmac.compare_digest(candidate,row["pwhash"]): raise HTTPException(401,"Email or password is incorrect.")
+    if not hmac.compare_digest(candidate,row["pwhash"]): recent.append(time.time()); raise HTTPException(401,"Email or password is incorrect.")
     return {"access_token":token(row["id"]),"token_type":"bearer"}
+@app.get("/api/v1/auth/config")
+def auth_config(): return {"google_client_id":GOOGLE_CLIENT_ID}
 def verify_google(raw):
     from google.oauth2 import id_token
     from google.auth.transport import requests
@@ -87,7 +95,7 @@ def google_login(x:GoogleLogin):
         if row: return {"access_token":token(row["id"]),"token_type":"bearer"}
         # Never auto-link: password registration does not prove who owns an email.
         if c.execute("SELECT 1 FROM users WHERE email=?",(email,)).fetchone(): raise HTTPException(409,"This email already has a password account. Sign in with the password.")
-        cur=c.execute("INSERT INTO users(email,name,salt,pwhash,created) VALUES(?,?,?,?,?)",(email,claims.get("name",email)[:80],"",mark,datetime.now(timezone.utc).isoformat()))
+        cur=c.execute("INSERT INTO users(id,email,name,salt,pwhash,created) VALUES(?,?,?,?,?,?)",(secrets.randbits(53),email,claims.get("name",email)[:80],"",mark,datetime.now(timezone.utc).isoformat()))
     return {"access_token":token(cur.lastrowid),"token_type":"bearer"}
 @app.get("/api/v1/progress")
 def get_progress(uid:int=Depends(user_id)):

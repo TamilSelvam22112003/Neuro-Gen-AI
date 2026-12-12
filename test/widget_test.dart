@@ -7,6 +7,7 @@ void main() {
     expect(ApiService.normalizeUrl(' 192.168.1.10 '), 'http://192.168.1.10:8000');
     expect(ApiService.normalizeUrl('192.168.1.10:9000/'), 'http://192.168.1.10:9000');
     expect(ApiService.normalizeUrl('https://example.org'), 'https://example.org');
+    expect(ApiService.normalizeUrl('demo.onrender.com'), 'https://demo.onrender.com');
     expect(ApiService.normalizeUrl(''), isNull);
     expect(ApiService.normalizeUrl('ftp://example.org'), isNull);
   });

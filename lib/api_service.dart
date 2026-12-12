@@ -20,7 +20,9 @@ class ApiService {
     if (bare) text = 'http://$text';
     var uri = Uri.tryParse(text);
     if (uri == null || uri.host.isEmpty || !['http', 'https'].contains(uri.scheme)) return null;
-    if (bare && !uri.hasPort) uri = uri.replace(port: 8000);
+    // A local IP means the development server; a domain name means a hosted HTTPS one.
+    final local = uri.host == 'localhost' || RegExp(r'^\d+\.\d+\.\d+\.\d+$').hasMatch(uri.host);
+    if (bare && !uri.hasPort) uri = local ? uri.replace(port: 8000) : uri.replace(scheme: 'https');
     return uri.toString().replaceFirst(RegExp(r'/+$'), '');
   }
 
@@ -30,6 +32,12 @@ class ApiService {
   }
 
   Future<void> setBaseUrl(String input) async {
+    if (input.trim().isEmpty) {
+      baseUrl = defaultUrl;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_urlKey);
+      return;
+    }
     final url = normalizeUrl(input);
     if (url == null) throw Exception('Enter a valid server address, such as 192.168.1.10:8000.');
     baseUrl = url;
@@ -73,8 +81,8 @@ class ApiService {
     try {
       final uri = Uri.parse('$baseUrl$path');
       response = method == 'GET'
-        ? await http.get(uri, headers: headers).timeout(const Duration(seconds:20))
-        : await http.post(uri, headers: headers, body: jsonEncode(body ?? {})).timeout(const Duration(seconds:30));
+        ? await http.get(uri, headers: headers).timeout(const Duration(seconds:90))
+        : await http.post(uri, headers: headers, body: jsonEncode(body ?? {})).timeout(const Duration(seconds:90));
     } catch (_) {
       if (baseUrl == defaultUrl) throw Exception('No server is set up yet. To try the app on this phone, use "Try offline demo" below.');
       throw Exception('Cannot reach the server at $baseUrl. Check the address and Wi-Fi.');
@@ -93,6 +101,15 @@ class ApiService {
     }
     return data;
   }
+  /// Uses the ID built into the APK, otherwise asks the server for it.
+  Future<String?> googleWebClientId() async {
+    const built = String.fromEnvironment('GOOGLE_WEB_CLIENT_ID');
+    if (built.isNotEmpty) return built;
+    if (baseUrl == defaultUrl) return null;
+    final id = (await request('GET', '/api/v1/auth/config'))['google_client_id']?.toString() ?? '';
+    return id.isEmpty ? null : id;
+  }
+
   /// With no server configured, Google sign-in only unlocks the on-phone journal.
   Future<void> signInWithGoogle(String? idToken) async {
     if (baseUrl == defaultUrl) {

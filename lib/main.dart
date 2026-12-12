@@ -44,13 +44,13 @@ class Notice extends StatelessWidget{
 }
 class AuthPage extends StatefulWidget{final bool cameraEnabled;const AuthPage({super.key,required this.cameraEnabled});@override State<AuthPage> createState()=>_AuthPageState();}
 class _AuthPageState extends State<AuthPage>{
- final api=ApiService();final email=TextEditingController(),password=TextEditingController(),name=TextEditingController(),server=TextEditingController(text:ApiService.defaultUrl);
+ final api=ApiService();final email=TextEditingController(),password=TextEditingController(),name=TextEditingController(),server=TextEditingController();
  bool signup=false,busy=false;String? error;
  String? connection;
- @override void initState(){super.initState();api.loadBaseUrl().then((_){if(mounted)server.text=api.baseUrl;});}
+ @override void initState(){super.initState();api.loadBaseUrl().then((_){if(mounted&&api.baseUrl!=ApiService.defaultUrl)server.text=api.baseUrl;});}
  Future<void> testServer()async{
   setState((){busy=true;error=null;connection=null;});
-  try{await api.setBaseUrl(server.text);await api.checkHealth();if(mounted){server.text=api.baseUrl;setState(()=>connection='Connected to the server.');}
+  try{await api.setBaseUrl(server.text);await api.checkHealth();if(mounted){if(api.baseUrl!=ApiService.defaultUrl)server.text=api.baseUrl;setState(()=>connection='Connected to the server.');}
   }catch(e){if(mounted)setState(()=>error=e.toString().replaceFirst('Exception: ',''));}finally{if(mounted)setState(()=>busy=false);}
  }
  Future<void> submit()async{
@@ -63,8 +63,8 @@ class _AuthPageState extends State<AuthPage>{
   setState((){busy=true;error=null;connection=null;});
   try{
    await api.setBaseUrl(server.text);
-   const webClientId=String.fromEnvironment('GOOGLE_WEB_CLIENT_ID');
-   final google=GoogleSignIn(scopes:const ['email'],serverClientId:webClientId.isEmpty?null:webClientId);
+   final webClientId=await api.googleWebClientId();
+   final google=GoogleSignIn(scopes:const ['email'],serverClientId:webClientId);
    await google.signOut(); // Always show the account picker.
    final account=await google.signIn();
    if(account==null)return; // Cancelled by the user.
@@ -81,7 +81,7 @@ class _AuthPageState extends State<AuthPage>{
   const SizedBox(height:20),if(signup)TextField(controller:name,decoration:const InputDecoration(labelText:'Display name')),
   if(signup)const SizedBox(height:12),TextField(controller:email,keyboardType:TextInputType.emailAddress,decoration:const InputDecoration(labelText:'Email')),
   const SizedBox(height:12),TextField(controller:password,obscureText:true,decoration:const InputDecoration(labelText:'Password (minimum 10 characters)')),
-  const SizedBox(height:12),TextField(controller:server,keyboardType:TextInputType.url,autocorrect:false,decoration:const InputDecoration(labelText:'Server address',helperText:'Your computer’s Wi-Fi IP, e.g. 192.168.1.10:8000')),
+  const SizedBox(height:12),TextField(controller:server,keyboardType:TextInputType.url,autocorrect:false,decoration:const InputDecoration(labelText:'Server address',helperText:'e.g. your-app.onrender.com or 192.168.1.10:8000')),
   Align(alignment:Alignment.centerLeft,child:TextButton.icon(onPressed:busy?null:testServer,icon:const Icon(Icons.wifi_tethering),label:const Text('Test connection'))),
   if(connection!=null)Text(connection!,style:const TextStyle(color:teal)),
   if(error!=null)Padding(padding:const EdgeInsets.only(top:12),child:Text(error!,style:const TextStyle(color:Colors.red))),

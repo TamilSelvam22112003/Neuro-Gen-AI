@@ -54,3 +54,12 @@ def test_google_sign_in(monkeypatch, tmp_path):
     assert client.post("/api/v1/auth/google", json=body).status_code == 409
     claims.update(email_verified=False)
     assert client.post("/api/v1/auth/google", json=body).status_code == 401
+
+
+def test_config_and_login_throttle(monkeypatch, tmp_path):
+    monkeypatch.setenv("GOOGLE_CLIENT_ID", "web-client-id")
+    client = load(monkeypatch, tmp_path, "test-secret-" * 4)
+    assert client.get("/api/v1/auth/config").json() == {"google_client_id": "web-client-id"}
+    wrong = {"email": USER["email"], "password": "wrong-password"}
+    codes = [client.post("/api/v1/auth/login", json=wrong).status_code for _ in range(6)]
+    assert codes == [401] * 5 + [429]

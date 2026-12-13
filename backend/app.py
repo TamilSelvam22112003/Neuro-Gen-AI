@@ -223,3 +223,9 @@ def save_game_session(x: GameSession, uid: int = Depends(user_id)):
             (uid, x.game_id, x.score, x.correct, x.attempts, x.duration_seconds, details, created),
         )
     return {"id": cur.lastrowid, "saved": True, "created_at": created}
+
+
+# Register the bounded task agent after the core API and DB helpers exist.
+import sys as _sys
+_sys.modules.pop("game_agent", None)
+import game_agent  # noqa: E402,F401

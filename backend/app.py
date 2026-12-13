@@ -127,3 +127,99 @@ async def chat(x:Chat,uid:int=Depends(user_id)):
         response=await client.responses.create(model=MODEL,instructions=instructions,input=x.message)
         return {"answer":response.output_text}
     except Exception: raise HTTPException(502,"AI assistant temporarily unavailable.")
+
+
+# Cognitive training records. These are gameplay metrics, not clinical measurements.
+with connect() as c:
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS game_sessions(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            game_id TEXT NOT NULL,
+            score INTEGER NOT NULL CHECK(score BETWEEN 0 AND 100),
+            correct INTEGER NOT NULL CHECK(correct >= 0),
+            attempts INTEGER NOT NULL CHECK(attempts > 0),
+            duration_seconds INTEGER NOT NULL CHECK(duration_seconds BETWEEN 1 AND 7200),
+            details TEXT NOT NULL DEFAULT '{}',
+            created TEXT NOT NULL
+        )
+    """)
+    c.execute("CREATE INDEX IF NOT EXISTS idx_game_sessions_user_created ON game_sessions(user_id, created DESC)")
+
+GAME_CATALOG = {
+    "memory": {"title": "Memory sequence", "domain": "Working memory"},
+    "attention": {"title": "Visual attention", "domain": "Selective attention"},
+    "pattern": {"title": "Pattern reasoning", "domain": "Pattern recognition"},
+    "choice": {"title": "Response choice", "domain": "Decision response"},
+}
+
+class GameSession(BaseModel):
+    game_id: str = Field(pattern="^(memory|attention|pattern|choice)$")
+    score: int = Field(ge=0, le=100)
+    correct: int = Field(ge=0, le=100)
+    attempts: int = Field(gt=0, le=100)
+    duration_seconds: int = Field(ge=1, le=7200)
+    details: dict = Field(default_factory=dict)
+
+@app.get("/api/v1/games/catalog")
+def games_catalog():
+    return {"items": [{"id": key, **value} for key, value in GAME_CATALOG.items()]}
+
+@app.get("/api/v1/games/task")
+def next_game_task(uid: int = Depends(user_id)):
+    # Transparent, deterministic task assignment: recommend the least-played activity.
+    # This is a bounded rules engine, not an autonomous clinical AI.
+    with connect() as c:
+        rows = c.execute(
+            "SELECT game_id, COUNT(*) AS n FROM game_sessions WHERE user_id=? GROUP BY game_id",
+            (uid,),
+        ).fetchall()
+    counts = {row["game_id"]: row["n"] for row in rows}
+    game_id = min(GAME_CATALOG, key=lambda key: (counts.get(key, 0), key))
+    title = GAME_CATALOG[game_id]["title"]
+    return {
+        "game_id": game_id,
+        "title": title,
+        "reason": "Suggested because this activity has the fewest recorded sessions in your account. You can choose any activity instead.",
+        "assignment_type": "rules_based",
+    }
+
+@app.get("/api/v1/games/sessions")
+def get_game_sessions(uid: int = Depends(user_id)):
+    with connect() as c:
+        rows = c.execute(
+            "SELECT id, game_id, score, correct, attempts, duration_seconds, details, created "
+            "FROM game_sessions WHERE user_id=? ORDER BY id DESC LIMIT 200",
+            (uid,),
+        ).fetchall()
+    items = []
+    for row in rows:
+        items.append({
+            "id": row["id"],
+            "game_id": row["game_id"],
+            "game_title": GAME_CATALOG[row["game_id"]]["title"],
+            "score": row["score"],
+            "correct": row["correct"],
+            "attempts": row["attempts"],
+            "duration_seconds": row["duration_seconds"],
+            "details": json.loads(row["details"]),
+            "created_at": row["created"],
+        })
+    return {"items": items}
+
+@app.post("/api/v1/games/sessions")
+def save_game_session(x: GameSession, uid: int = Depends(user_id)):
+    if x.correct > x.attempts:
+        raise HTTPException(422, "Correct responses cannot exceed attempts.")
+    # Limit client-provided metadata size and persist only JSON data.
+    details = json.dumps(x.details, separators=(",", ":"), ensure_ascii=False)
+    if len(details) > 4000:
+        raise HTTPException(413, "Session details are too large.")
+    created = datetime.now(timezone.utc).isoformat()
+    with connect() as c:
+        cur = c.execute(
+            "INSERT INTO game_sessions(user_id,game_id,score,correct,attempts,duration_seconds,details,created) "
+            "VALUES(?,?,?,?,?,?,?,?)",
+            (uid, x.game_id, x.score, x.correct, x.attempts, x.duration_seconds, details, created),
+        )
+    return {"id": cur.lastrowid, "saved": True, "created_at": created}

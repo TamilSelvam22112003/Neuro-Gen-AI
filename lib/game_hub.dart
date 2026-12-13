@@ -96,6 +96,9 @@ class _GamePlayPageState extends State<_GamePlayPage> {
     if (widget.gameId == 'memory') {
       sequence = List.generate(3 + min(2, (round - 1) ~/ 3), (_) => random.nextInt(4));
       target = sequence.last; options = [0, 1, 2, 3]..shuffle(random);
+      revealSequence = true;
+      revealTimer?.cancel();
+      revealTimer = Timer(const Duration(seconds: 2), () { if (mounted && !finished) setState(() => revealSequence = false); });
     } else if (widget.gameId == 'attention') {
       target = random.nextInt(4); options = List.generate(12, (_) => random.nextInt(4)); options[random.nextInt(options.length)] = target;
     } else if (widget.gameId == 'pattern') {
@@ -133,6 +136,7 @@ class _GamePlayPageState extends State<_GamePlayPage> {
       setState(() { busy = false; feedback = 'Session completed, but could not be saved: $e'; });
     }
   }
+  @override void dispose() { revealTimer?.cancel(); super.dispose(); }
   @override Widget build(BuildContext context) {
     final isMemory = widget.gameId == 'memory';
     final prompt = widget.gameId == 'attention' ? target : target;
@@ -142,8 +146,10 @@ class _GamePlayPageState extends State<_GamePlayPage> {
       const SizedBox(height: 24), Text(feedback, textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
       const SizedBox(height: 24),
       if (isMemory) ...[
-        const Text('Sequence preview', textAlign: TextAlign.center),
-        const SizedBox(height: 12), Wrap(alignment: WrapAlignment.center, spacing: 12, children: sequence.map((v) => _symbol(v, 54)).toList()),
+        const Text('Memorise the sequence', textAlign: TextAlign.center),
+        const SizedBox(height: 12),
+        if (revealSequence) Wrap(alignment: WrapAlignment.center, spacing: 12, children: sequence.map((v) => _symbol(v, 54)).toList())
+        else const Center(child: Text('Sequence hidden', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold))),
         const SizedBox(height: 20), const Text('Which tile was last?', textAlign: TextAlign.center),
         Wrap(alignment: WrapAlignment.center, spacing: 12, children: List.generate(4, (i) => _choice(i))),
       ] else if (widget.gameId == 'attention') ...[

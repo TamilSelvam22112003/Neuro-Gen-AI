@@ -12,7 +12,7 @@ from app import app
 
 def test_postgres_persists_user_progress_and_game_history():
     client = TestClient(app)
-    email = f"pg-{uuid.uuid4().hex}@example.test"
+    email = f"pg-{uuid.uuid4().hex}@example.com"
     user = {"email": email, "password": "integration-password-123", "display_name": "PG Test"}
     created = client.post("/api/v1/auth/register", json=user)
     assert created.status_code == 200, created.text

@@ -63,8 +63,19 @@ class _GameHubState extends State<GameHub> {
       const Padding(padding: EdgeInsets.only(top: 12), child: Text('These activities are for general cognitive practice. Scores are game performance metrics, not neurological measurements, diagnoses or evidence of clinical improvement.', style: TextStyle(fontSize: 12, color: Colors.black54))),
     ]),
   );
-  void _open(BuildContext context, String game) async {
-    final saved = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => _GamePlayPage(api: widget.api, gameId: game)));
+  void _open(BuildContext context, String game, {int? suggestedDifficulty}) async {
+    var difficulty = suggestedDifficulty ?? 2;
+    if (suggestedDifficulty == null) {
+      try {
+        final settings = await widget.api.gameDifficulty(game);
+        difficulty = (settings['difficulty'] as num?)?.toInt() ?? 2;
+      } catch (_) {
+        difficulty = 2;
+      }
+    }
+    final saved = await Navigator.push<bool>(context, MaterialPageRoute(
+      builder: (_) => _GamePlayPage(api: widget.api, gameId: game, difficulty: difficulty),
+    ));
     if (saved == true) refresh();
   }
 }
@@ -78,8 +89,8 @@ class _GameTile extends StatelessWidget {
   ));
 }
 class _GamePlayPage extends StatefulWidget {
-  final ApiService api; final String gameId;
-  const _GamePlayPage({required this.api, required this.gameId});
+  final ApiService api; final String gameId; final int difficulty;
+  const _GamePlayPage({required this.api, required this.gameId, required this.difficulty});
   @override State<_GamePlayPage> createState() => _GamePlayPageState();
 }
 class _GamePlayPageState extends State<_GamePlayPage> {
@@ -97,7 +108,7 @@ class _GamePlayPageState extends State<_GamePlayPage> {
   void _nextRound() {
     round++;
     if (widget.gameId == 'memory') {
-      sequence = List.generate(min(7, 2 + difficulty + (round > 3 ? 1 : 0)), (_) => random.nextInt(4));
+      sequence = List.generate(min(7, 2 + difficulty + (round > 3 ? 1 : 0)).toInt(), (_) => random.nextInt(4));
       target = sequence.last; options = [0, 1, 2, 3]..shuffle(random);
       revealSequence = true;
       revealTimer?.cancel();
@@ -131,7 +142,7 @@ class _GamePlayPageState extends State<_GamePlayPage> {
     final duration = DateTime.now().difference(started).inSeconds;
     final score = attempts == 0 ? 0 : (correct * 100 / attempts).round();
     try {
-      await widget.api.saveGameSession(gameId: widget.gameId, score: score, correct: correct, attempts: attempts, durationSeconds: duration, details: {'rounds': round, 'input_mode': 'touch'});
+      await widget.api.saveGameSession(gameId: widget.gameId, score: score, correct: correct, attempts: attempts, durationSeconds: duration, details: {'rounds': round, 'input_mode': 'touch', 'difficulty': widget.difficulty});
       if (!mounted) return;
       setState(() { busy = false; feedback = 'Session saved. Score: $score%. This score reflects this game only.'; });
     } catch (e) {

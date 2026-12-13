@@ -69,3 +69,24 @@ Without a server address, Google sign-in only identifies the user on the phone; 
 6. Add Claude/Gemini provider adapters after contractual/privacy review.
 
 **Status:** Prototype scaffold; not clinically validated or production-ready; not approved for diagnosis or treatment.
+
+
+## Cognitive training activities (new development branch)
+
+The `feature/cognitive-games-agent` branch adds four touchscreen activities:
+- Memory sequence: brief visual presentation followed by recall.
+- Visual attention: locate a target among distractors.
+- Pattern reasoning: complete a repeating visual sequence.
+- Response choice: match a visual prompt to a response.
+
+Completed sessions are submitted to authenticated endpoints under `/api/v1/games`. The backend stores game ID, score, correct responses, attempts, duration, minimal task metadata and timestamp against the signed-in account. The session list is scoped to the authenticated user. The task endpoint currently uses a transparent deterministic rule (recommend the least-played activity); it is not an LLM agent and does not make clinical recommendations.
+
+API endpoints:
+- `GET /api/v1/games/catalog`
+- `GET /api/v1/games/task` (authentication required)
+- `GET /api/v1/games/sessions` (authentication required)
+- `POST /api/v1/games/sessions` (authentication required)
+
+To test: sign in to a configured backend, open **Games**, complete an activity, then refresh **Games** or inspect **Progress**. The offline demo stores game sessions in app memory only and is not a backup mechanism.
+
+**Safety boundary:** Activities are general cognitive practice, not neurological assessments, diagnosis, rehabilitation prescriptions or evidence of clinical improvement. Scores depend on the game implementation and device interaction. Do not use them to make healthcare decisions.

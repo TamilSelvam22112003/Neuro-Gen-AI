@@ -105,6 +105,7 @@ class _GamePlayPageState extends State<_GamePlayPage> {
   Timer? revealTimer;
   String feedback = 'Complete the rounds at your own pace.';
   String get title => {'memory':'Memory sequence','attention':'Visual attention','pattern':'Pattern reasoning','choice':'Response choice'}[widget.gameId] ?? 'Cognitive activity';
+  int get totalRounds => 3 + widget.difficulty;
   @override void initState() { super.initState(); started = DateTime.now(); _nextRound(); }
   void _nextRound() {
     round++;
@@ -115,11 +116,11 @@ class _GamePlayPageState extends State<_GamePlayPage> {
       revealTimer?.cancel();
       revealTimer = Timer(const Duration(seconds: 2), () { if (mounted && !finished) setState(() => revealSequence = false); });
     } else if (widget.gameId == 'attention') {
-      target = random.nextInt(4); options = List.generate(6 + widget.difficulty * 2, (_) => random.nextInt(4)); options[random.nextInt(options.length)] = target;
+      target = random.nextInt(8); options = List.generate(6 + widget.difficulty * 2, (_) => random.nextInt(8)); options[random.nextInt(options.length)] = target;
     } else if (widget.gameId == 'pattern') {
-      target = 0; options = [0, 1, 2, 3]..shuffle(random);
+      target = (4 + widget.difficulty).isEven ? 0 : 1; options = [0, 1, 2, 3]..shuffle(random);
     } else {
-      target = random.nextInt(4); options = [0, 1, 2, 3]..shuffle(random);
+      target = random.nextInt(8); options = List.generate(3 + widget.difficulty, (_) => random.nextInt(8)); options[random.nextInt(options.length)] = target;
     }
     feedback = widget.gameId == 'memory' ? 'Memorise the sequence, then tap its final tile.' :
       widget.gameId == 'attention' ? 'Find the symbol shown at the top.' :
@@ -131,7 +132,7 @@ class _GamePlayPageState extends State<_GamePlayPage> {
     if (finished || busy) return;
     attempts++;
     if (answer == target) correct++;
-    if (round >= 5) { _finish(); }
+    if (round >= totalRounds) { _finish(); }
     else {
       setState(() => feedback = answer == target ? 'Correct. Next round.' : 'Not quite. Continue to the next round.');
       Future.delayed(const Duration(milliseconds: 650), () { if (mounted && !finished) _nextRound(); });
@@ -154,10 +155,11 @@ class _GamePlayPageState extends State<_GamePlayPage> {
   @override void dispose() { revealTimer?.cancel(); super.dispose(); }
   @override Widget build(BuildContext context) {
     final isMemory = widget.gameId == 'memory';
-    final prompt = widget.gameId == 'attention' ? target : target;
+    final prompt = target;
+    final patternPrompt = List.generate(4 + widget.difficulty, (i) => i.isEven ? '○' : '□').join('  ');
     return Scaffold(appBar: AppBar(title: Text(title)), body: ListView(padding: const EdgeInsets.all(20), children: [
-      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text('Round ${min(round, 5)} of 5 • Level ${widget.difficulty}', style: const TextStyle(fontWeight: FontWeight.bold)), Text('Correct: $correct / $attempts')]),
-      const SizedBox(height: 12), LinearProgressIndicator(value: min(round, 5) / 5, minHeight: 8),
+      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text('Round ${min(round, totalRounds)} of $totalRounds • Level ${widget.difficulty}', style: const TextStyle(fontWeight: FontWeight.bold)), Text('Correct: $correct / $attempts')]),
+      const SizedBox(height: 12), LinearProgressIndicator(value: min(round, totalRounds) / totalRounds, minHeight: 8),
       const SizedBox(height: 24), Text(feedback, textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
       const SizedBox(height: 24),
       if (isMemory) ...[
@@ -171,7 +173,7 @@ class _GamePlayPageState extends State<_GamePlayPage> {
         const Text('Find this symbol', textAlign: TextAlign.center), Center(child: _symbol(prompt, 72)), const SizedBox(height: 18),
         Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: options.map((v) => _choice(v)).toList()),
       ] else if (widget.gameId == 'pattern') ...[
-        const Text('○  □  ○  □  ?', textAlign: TextAlign.center, style: TextStyle(fontSize: 34, letterSpacing: 5)),
+        Text('$patternPrompt  ?', textAlign: TextAlign.center, style: const TextStyle(fontSize: 34, letterSpacing: 3)),
         const SizedBox(height: 18), Wrap(alignment: WrapAlignment.center, spacing: 12, children: List.generate(4, (i) => _choice(i))),
       ] else ...[
         const Text('Match the prompt symbol', textAlign: TextAlign.center), Center(child: _symbol(prompt, 72)), const SizedBox(height: 18),
@@ -186,7 +188,7 @@ class _GamePlayPageState extends State<_GamePlayPage> {
   Widget _choice(int value) => InkWell(onTap: finished || busy || (widget.gameId == 'memory' && revealSequence) ? null : () => _answer(value), borderRadius: BorderRadius.circular(14),
     child: Container(width: 64, height: 64, decoration: BoxDecoration(color: _teal.withValues(alpha: .10), borderRadius: BorderRadius.circular(14), border: Border.all(color: _teal.withValues(alpha: .3))), child: Center(child: _symbol(value, 30))));
   Widget _symbol(int value, double size) {
-    const icons = [Icons.circle, Icons.square, Icons.change_history, Icons.star];
+    const icons = [Icons.circle, Icons.square, Icons.change_history, Icons.star, Icons.hexagon, Icons.diamond, Icons.favorite, Icons.pentagon];
     return Icon(icons[value % icons.length], size: size, color: _teal);
   }
 }

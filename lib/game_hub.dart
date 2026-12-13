@@ -42,7 +42,7 @@ class _GameHubState extends State<GameHub> {
       if (error != null) Card(child: Padding(padding: const EdgeInsets.all(12), child: Text('Could not load training history: $error'))),
       if (assignment != null) Card(child: ListTile(
         leading: const CircleAvatar(child: Icon(Icons.auto_awesome)),
-        title: const Text('AI training suggestion'),
+        title: const Text('Suggested next activity'),
         subtitle: Text('${assignment!['title'] ?? 'Start a short activity'}\n${assignment!['reason'] ?? 'A suggested activity based on your recent sessions.'}'),
       )),
       const Text('Choose an activity', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),

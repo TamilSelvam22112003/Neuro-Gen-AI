@@ -73,6 +73,7 @@ class _GameHubState extends State<GameHub> {
         difficulty = 2;
       }
     }
+    if (!context.mounted) return;
     final saved = await Navigator.push<bool>(context, MaterialPageRoute(
       builder: (_) => _GamePlayPage(api: widget.api, gameId: game, difficulty: difficulty),
     ));
@@ -108,13 +109,13 @@ class _GamePlayPageState extends State<_GamePlayPage> {
   void _nextRound() {
     round++;
     if (widget.gameId == 'memory') {
-      sequence = List.generate(min(7, 2 + difficulty + (round > 3 ? 1 : 0)).toInt(), (_) => random.nextInt(4));
+      sequence = List.generate(min(7, 2 + widget.difficulty + (round > 3 ? 1 : 0)).toInt(), (_) => random.nextInt(4));
       target = sequence.last; options = [0, 1, 2, 3]..shuffle(random);
       revealSequence = true;
       revealTimer?.cancel();
       revealTimer = Timer(const Duration(seconds: 2), () { if (mounted && !finished) setState(() => revealSequence = false); });
     } else if (widget.gameId == 'attention') {
-      target = random.nextInt(4); options = List.generate(6 + difficulty * 2, (_) => random.nextInt(4)); options[random.nextInt(options.length)] = target;
+      target = random.nextInt(4); options = List.generate(6 + widget.difficulty * 2, (_) => random.nextInt(4)); options[random.nextInt(options.length)] = target;
     } else if (widget.gameId == 'pattern') {
       target = 0; options = [0, 1, 2, 3]..shuffle(random);
     } else {

@@ -137,7 +137,12 @@ class ApiService {
 
   Future<Map<String,dynamic>> nextGameTask() async {
     if (demo) return {'game_id':'memory','title':'Memory sequence','reason':'Try a short baseline activity. This offline suggestion is not a clinical recommendation.'};
-    return await request('GET','/api/v1/games/task');
+    return await request('GET','/api/v1/games/agent/task');
+  }
+
+  Future<Map<String,dynamic>> gameDifficulty(String gameId) async {
+    if (demo) return {'game_id':gameId, 'difficulty':2, 'label':'Gentle', 'basis':'offline_default'};
+    return await request('GET','/api/v1/games/difficulty?game_id=$gameId');
   }
 
   Future<List<Map<String,dynamic>>> gameSessions() async {

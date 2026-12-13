@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'api_service.dart';
@@ -86,7 +87,7 @@ class _GamePlayPageState extends State<_GamePlayPage> {
   late List<int> sequence;
   late List<int> options;
   late int target;
-  bool busy = false, finished = false;
+  bool busy = false, finished = false, revealSequence = true;\n  Timer? revealTimer;
   String feedback = 'Complete the rounds at your own pace.';
   String get title => {'memory':'Memory sequence','attention':'Visual attention','pattern':'Pattern reasoning','choice':'Response choice'}[widget.gameId] ?? 'Cognitive activity';
   @override void initState() { super.initState(); started = DateTime.now(); _nextRound(); }
@@ -98,7 +99,7 @@ class _GamePlayPageState extends State<_GamePlayPage> {
     } else if (widget.gameId == 'attention') {
       target = random.nextInt(4); options = List.generate(12, (_) => random.nextInt(4)); options[random.nextInt(options.length)] = target;
     } else if (widget.gameId == 'pattern') {
-      target = round % 2 == 0 ? 1 : 0; options = [0, 1, 2, 3]..shuffle(random);
+      target = 0; options = [0, 1, 2, 3]..shuffle(random);
     } else {
       target = random.nextInt(4); options = [0, 1, 2, 3]..shuffle(random);
     }
@@ -161,7 +162,7 @@ class _GamePlayPageState extends State<_GamePlayPage> {
       const Text('Take a break if you feel tired, frustrated or uncomfortable.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Colors.black54)),
     ]));
   }
-  Widget _choice(int value) => InkWell(onTap: finished ? null : () => _answer(value), borderRadius: BorderRadius.circular(14),
+  Widget _choice(int value) => InkWell(onTap: finished || busy || (widget.gameId == 'memory' && revealSequence) ? null : () => _answer(value), borderRadius: BorderRadius.circular(14),
     child: Container(width: 64, height: 64, decoration: BoxDecoration(color: _teal.withValues(alpha: .10), borderRadius: BorderRadius.circular(14), border: Border.all(color: _teal.withValues(alpha: .3))), child: Center(child: _symbol(value, 30))));
   Widget _symbol(int value, double size) {
     const icons = [Icons.circle, Icons.square, Icons.change_history, Icons.star];

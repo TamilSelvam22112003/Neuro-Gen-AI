@@ -18,7 +18,7 @@ app.add_middleware(CORSMiddleware,allow_origins=os.getenv("CORS_ORIGINS","*").sp
 def connect():
     c=sqlite3.connect(DB);c.row_factory=sqlite3.Row;return c
 with connect() as c:
-    c.execute("CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,email TEXT UNIQUE NOT NULL,name TEXT NOT NULL,salt TEXT NOT NULL,pwhash TEXT NOT NULL,created TEXT NOT NULL)")
+    c.execute("CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,email TEXT UNIQUE NOT NULL,name TEXT NOT NULL,salt TEXT NOT NULL,pwhash TEXT NOT NULL,created TEXT NOT NULL, email_verified INTEGER NOT NULL DEFAULT 1)")
     c.execute("CREATE TABLE IF NOT EXISTS progress(id INTEGER PRIMARY KEY,user_id INTEGER NOT NULL,area TEXT NOT NULL,rating INTEGER NOT NULL,note TEXT NOT NULL,created TEXT NOT NULL)")
 
 def b64(v): return urlsafe_b64encode(v).decode().rstrip("=")
@@ -62,6 +62,11 @@ def register(x:Register):
             cur=c.execute("INSERT INTO users(id,email,name,salt,pwhash,created) VALUES(?,?,?,?,?,?)",(secrets.randbits(53),x.email.lower(),x.display_name.strip(),salt.hex(),pw,datetime.now(timezone.utc).isoformat()))
             uid=cur.lastrowid
     except sqlite3.IntegrityError: raise HTTPException(409,"Email already registered.")
+    if os.getenv("REQUIRE_EMAIL_VERIFICATION", "false").lower() == "true":
+        if not email_ready():
+            raise HTTPException(503, "Email verification is required but SMTP is not configured.")
+        send_verification(uid, x.email.lower())
+        return {"verification_required": True, "message": "Check your email and verify your account before signing in."}
     return {"access_token":token(uid),"token_type":"bearer"}
 FAILED={}
 def throttle(email):
@@ -73,6 +78,8 @@ def login(x:Login):
     recent=throttle(x.email.lower())
     with connect() as c: row=c.execute("SELECT * FROM users WHERE email=?",(x.email.lower(),)).fetchone()
     if not row: recent.append(time.time()); raise HTTPException(401,"Email or password is incorrect.")
+    if os.getenv("REQUIRE_EMAIL_VERIFICATION", "false").lower() == "true" and not row["email_verified"]:
+        raise HTTPException(403, "Verify your email address before signing in.")
     candidate=hashlib.pbkdf2_hmac("sha256",x.password.encode(),bytes.fromhex(row["salt"]),310000).hex()
     if not hmac.compare_digest(candidate,row["pwhash"]): recent.append(time.time()); raise HTTPException(401,"Email or password is incorrect.")
     return {"access_token":token(row["id"]),"token_type":"bearer"}
@@ -95,7 +102,7 @@ def google_login(x:GoogleLogin):
         if row: return {"access_token":token(row["id"]),"token_type":"bearer"}
         # Never auto-link: password registration does not prove who owns an email.
         if c.execute("SELECT 1 FROM users WHERE email=?",(email,)).fetchone(): raise HTTPException(409,"This email already has a password account. Sign in with the password.")
-        cur=c.execute("INSERT INTO users(id,email,name,salt,pwhash,created) VALUES(?,?,?,?,?,?)",(secrets.randbits(53),email,claims.get("name",email)[:80],"",mark,datetime.now(timezone.utc).isoformat()))
+        cur=c.execute("INSERT INTO users(id,email,name,salt,pwhash,created,email_verified) VALUES(?,?,?,?,?,?,1)",(secrets.randbits(53),email,claims.get("name",email)[:80],"",mark,datetime.now(timezone.utc).isoformat()))
     return {"access_token":token(cur.lastrowid),"token_type":"bearer"}
 @app.get("/api/v1/progress")
 def get_progress(uid:int=Depends(user_id)):
@@ -225,7 +232,25 @@ def save_game_session(x: GameSession, uid: int = Depends(user_id)):
     return {"id": cur.lastrowid, "saved": True, "created_at": created}
 
 
-# Register the bounded task agent after the core API and DB helpers exist.
+# Schema migration: legacy accounts are considered verified; new registrations
+# require verification only when REQUIRE_EMAIL_VERIFICATION=true.
+with connect() as _db:
+    _columns = {row["name"] for row in _db.execute("PRAGMA table_info(users)").fetchall()}
+    if "email_verified" not in _columns:
+        _db.execute("ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 1")
+    _db.execute("""CREATE TABLE IF NOT EXISTS account_tokens(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        purpose TEXT NOT NULL,
+        token_hash TEXT NOT NULL UNIQUE,
+        expires_at TEXT NOT NULL,
+        used_at TEXT,
+        created_at TEXT NOT NULL
+    )""")
+    _db.execute("CREATE INDEX IF NOT EXISTS idx_account_tokens_user_purpose ON account_tokens(user_id,purpose)")
+
 import sys as _sys
+_sys.modules.pop("email_auth", None)
+from email_auth import email_ready, send_verification  # noqa: E402
 _sys.modules.pop("game_agent", None)
 import game_agent  # noqa: E402,F401

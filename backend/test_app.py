@@ -103,3 +103,28 @@ def test_game_session_validation(monkeypatch, tmp_path):
     }
     assert client.post("/api/v1/games/sessions", json=invalid_counts, headers=auth).status_code == 422
     assert client.get("/api/v1/games/sessions").status_code == 401
+
+
+def test_bounded_agent_and_adaptive_difficulty(monkeypatch, tmp_path):
+    client = load(monkeypatch, tmp_path, "test-secret-" * 4)
+    token = client.post("/api/v1/auth/register", json=USER).json()["access_token"]
+    auth = {"Authorization": f"Bearer {token}"}
+
+    task = client.get("/api/v1/games/agent/task", headers=auth)
+    assert task.status_code == 200
+    body = task.json()
+    assert body["game_id"] in {"memory", "attention", "pattern", "choice"}
+    assert 1 <= body["difficulty"] <= 5
+    assert body["source"] == "rules_fallback"
+
+    for score in (90, 90):
+        saved = client.post("/api/v1/games/sessions", headers=auth, json={
+            "game_id": "memory", "score": score, "correct": 9, "attempts": 10,
+            "duration_seconds": 40, "details": {"difficulty": 2},
+        })
+        assert saved.status_code == 200
+
+    difficulty = client.get("/api/v1/games/difficulty?game_id=memory", headers=auth)
+    assert difficulty.status_code == 200
+    assert difficulty.json()["difficulty"] == 3
+    assert client.get("/api/v1/games/difficulty?game_id=invalid", headers=auth).status_code == 422

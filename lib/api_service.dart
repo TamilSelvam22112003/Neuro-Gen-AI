@@ -132,4 +132,40 @@ class ApiService {
   Future<void> addProgress(String area,int rating,String note) async { await request('POST','/api/v1/progress',{'area':area,'rating':rating,'note':note}); }
   Future<String> report() async => (await request('GET','/api/v1/progress/report'))['report'].toString();
   Future<String> chat(String message) async => (await request('POST','/api/v1/assistant/chat',{'message':message}))['answer'].toString();
+
+  final _demoGameSessions = <Map<String,dynamic>>[];
+
+  Future<Map<String,dynamic>> nextGameTask() async {
+    if (demo) return {'game_id':'memory','title':'Memory sequence','reason':'Try a short baseline activity. This offline suggestion is not a clinical recommendation.'};
+    return await request('GET','/api/v1/games/task');
+  }
+
+  Future<List<Map<String,dynamic>>> gameSessions() async {
+    if (demo) return List<Map<String,dynamic>>.of(_demoGameSessions);
+    return ((await request('GET','/api/v1/games/sessions'))['items'] as List).cast<Map<String,dynamic>>();
+  }
+
+  Future<void> saveGameSession({
+    required String gameId,
+    required int score,
+    required int correct,
+    required int attempts,
+    required int durationSeconds,
+    Map<String,dynamic> details = const {},
+  }) async {
+    final payload = {
+      'game_id': gameId, 'score': score, 'correct': correct,
+      'attempts': attempts, 'duration_seconds': durationSeconds,
+      'details': details,
+    };
+    if (demo) {
+      _demoGameSessions.insert(0, {
+        ...payload, 'game_title': gameId, 'id': _demoGameSessions.length + 1,
+        'created_at': DateTime.now().toIso8601String(),
+      });
+      return;
+    }
+    await request('POST','/api/v1/games/sessions',payload);
+  }
+
 }

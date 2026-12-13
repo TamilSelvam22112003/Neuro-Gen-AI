@@ -63,3 +63,43 @@ def test_config_and_login_throttle(monkeypatch, tmp_path):
     wrong = {"email": USER["email"], "password": "wrong-password"}
     codes = [client.post("/api/v1/auth/login", json=wrong).status_code for _ in range(6)]
     assert codes == [401] * 5 + [429]
+
+
+def test_cognitive_game_sessions_are_private_and_task_is_assigned(monkeypatch, tmp_path):
+    client = load(monkeypatch, tmp_path, "test-secret-" * 4)
+    token_a = client.post("/api/v1/auth/register", json=USER).json()["access_token"]
+    user_a = {"Authorization": f"Bearer {token_a}"}
+    user_b_body = {**USER, "email": "second@example.com"}
+    token_b = client.post("/api/v1/auth/register", json=user_b_body).json()["access_token"]
+    user_b = {"Authorization": f"Bearer {token_b}"}
+
+    assert client.get("/api/v1/games/catalog").status_code == 200
+    task = client.get("/api/v1/games/task", headers=user_a).json()
+    assert task["game_id"] in {"memory", "attention", "pattern", "choice"}
+
+    session = {
+        "game_id": "memory", "score": 80, "correct": 4, "attempts": 5,
+        "duration_seconds": 45, "details": {"rounds": 5, "input_mode": "touch"},
+    }
+    saved = client.post("/api/v1/games/sessions", json=session, headers=user_a)
+    assert saved.status_code == 200
+    assert saved.json()["saved"] is True
+    assert len(client.get("/api/v1/games/sessions", headers=user_a).json()["items"]) == 1
+    assert client.get("/api/v1/games/sessions", headers=user_b).json()["items"] == []
+
+
+def test_game_session_validation(monkeypatch, tmp_path):
+    client = load(monkeypatch, tmp_path, "test-secret-" * 4)
+    token = client.post("/api/v1/auth/register", json=USER).json()["access_token"]
+    auth = {"Authorization": f"Bearer {token}"}
+    invalid_game = {
+        "game_id": "unknown", "score": 50, "correct": 1, "attempts": 2,
+        "duration_seconds": 10, "details": {},
+    }
+    assert client.post("/api/v1/games/sessions", json=invalid_game, headers=auth).status_code == 422
+    invalid_counts = {
+        "game_id": "memory", "score": 50, "correct": 3, "attempts": 2,
+        "duration_seconds": 10, "details": {},
+    }
+    assert client.post("/api/v1/games/sessions", json=invalid_counts, headers=auth).status_code == 422
+    assert client.get("/api/v1/games/sessions").status_code == 401

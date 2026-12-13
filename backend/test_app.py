@@ -128,3 +128,33 @@ def test_bounded_agent_and_adaptive_difficulty(monkeypatch, tmp_path):
     assert difficulty.status_code == 200
     assert difficulty.json()["difficulty"] == 3
     assert client.get("/api/v1/games/difficulty?game_id=invalid", headers=auth).status_code == 422
+
+
+def test_email_verification_and_password_reset(monkeypatch, tmp_path):
+    monkeypatch.setenv("REQUIRE_EMAIL_VERIFICATION", "true")
+    monkeypatch.setenv("SMTP_HOST", "smtp.example.test")
+    monkeypatch.setenv("SMTP_USERNAME", "sender")
+    monkeypatch.setenv("SMTP_PASSWORD", "test-secret")
+    monkeypatch.setenv("SMTP_FROM", "no-reply@example.test")
+    monkeypatch.setenv("PUBLIC_BASE_URL", "https://api.example.test")
+    client = load(monkeypatch, tmp_path, "test-secret-" * 4)
+    import email_auth
+    sent = []
+    monkeypatch.setattr(email_auth, "_send", lambda to, subject, text_body, html_body: sent.append((to, subject, text_body)))
+
+    registered = client.post("/api/v1/auth/register", json=USER)
+    assert registered.status_code == 200
+    assert registered.json()["verification_required"] is True
+    assert len(sent) == 1
+    verify_token = sent[0][2].split("link: ", 1)[1].splitlines()[0].split("token=", 1)[1]
+    assert client.post("/api/v1/auth/login", json={"email": USER["email"], "password": USER["password"]}).status_code == 403
+    assert client.get("/api/v1/auth/verify-email/confirm", params={"token": verify_token}).status_code == 200
+    assert client.post("/api/v1/auth/login", json={"email": USER["email"], "password": USER["password"]}).status_code == 200
+
+    requested = client.post("/api/v1/auth/password-reset/request", json={"email": USER["email"]})
+    assert requested.status_code == 200
+    reset_token = sent[-1][2].split("link: ", 1)[1].splitlines()[0].split("token=", 1)[1]
+    changed = client.post("/api/v1/auth/password-reset/confirm", json={"token": reset_token, "password": "new-password-123"})
+    assert changed.status_code == 200
+    assert client.post("/api/v1/auth/login", json={"email": USER["email"], "password": USER["password"]}).status_code == 401
+    assert client.post("/api/v1/auth/login", json={"email": USER["email"], "password": "new-password-123"}).status_code == 200

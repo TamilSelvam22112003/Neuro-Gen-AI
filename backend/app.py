@@ -81,9 +81,10 @@ def register(x:Register):
     if os.getenv("REQUIRE_EMAIL_VERIFICATION", "false").lower() == "true" and not email_ready():
         raise HTTPException(503, "Email verification is required but SMTP is not configured.")
     salt=secrets.token_bytes(16);pw=hashlib.pbkdf2_hmac("sha256",x.password.encode(),salt,310000).hex()
+    verified = 0 if os.getenv("REQUIRE_EMAIL_VERIFICATION", "false").lower() == "true" else 1
     try:
         with connect() as c:
-            cur=c.execute("INSERT INTO users(id,email,name,salt,pwhash,created) VALUES(?,?,?,?,?,?) RETURNING id",(secrets.randbits(53),x.email.lower(),x.display_name.strip(),salt.hex(),pw,datetime.now(timezone.utc).isoformat()))
+            cur=c.execute("INSERT INTO users(id,email,name,salt,pwhash,created,email_verified) VALUES(?,?,?,?,?,?,?) RETURNING id",(secrets.randbits(53),x.email.lower(),x.display_name.strip(),salt.hex(),pw,datetime.now(timezone.utc).isoformat(),verified))
             uid=cur.fetchone()["id"]
     except Exception as exc:
         if isinstance(exc, sqlite3.IntegrityError) or getattr(exc, "sqlstate", None) == "23505":

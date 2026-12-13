@@ -51,6 +51,7 @@ def _difficulty(rows, game_id: str) -> int:
 
 class AgentTask(BaseModel):
     game_id: str = Field(pattern="^(memory|attention|pattern|choice)$")
+    title: str = Field(min_length=1, max_length=80)
     difficulty: int = Field(ge=1, le=5)
     reason: str = Field(min_length=1, max_length=240)
     source: str = Field(pattern="^(llm_agent|rules_fallback)$")
@@ -113,6 +114,7 @@ async def agent_task(uid: int = Depends(user_id)):
                 raise ValueError("Agent response outside the allowed schema.")
             return AgentTask(
                 game_id=game_id,
+                title=TITLES[game_id],
                 difficulty=difficulty,
                 reason=reason[:240],
                 source="llm_agent",
@@ -124,6 +126,7 @@ async def agent_task(uid: int = Depends(user_id)):
     game_id = min(GAME_IDS, key=lambda key: (counts[key], key))
     return AgentTask(
         game_id=game_id,
+        title=TITLES[game_id],
         difficulty=_difficulty(rows, game_id),
         reason="Suggested using your recent game history. The rules-based fallback is active.",
         source="rules_fallback",

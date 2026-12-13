@@ -44,7 +44,7 @@ class _GameHubState extends State<GameHub> {
         onTap: () => _open(context, assignment!['game_id'].toString(), suggestedDifficulty: (assignment!['difficulty'] as num?)?.toInt()),
         leading: const CircleAvatar(child: Icon(Icons.auto_awesome)),
         title: const Text('Suggested next activity'),
-        subtitle: Text('${assignment!['title'] ?? 'Start a short activity'} • Level ${assignment!['difficulty'] ?? 2}\n${assignment!['reason'] ?? 'A suggested activity based on your recent sessions.'}'),
+        subtitle: Text('${assignment!['title'] ?? 'Start a short activity'} • Level ${assignment!['difficulty'] ?? 2} • ${assignment!['source'] == 'llm_agent' ? 'AI-selected' : 'history fallback'}\n${assignment!['reason'] ?? 'A suggested activity based on your recent sessions.'}'),
       )),
       const Text('Choose an activity', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
       const SizedBox(height: 8),

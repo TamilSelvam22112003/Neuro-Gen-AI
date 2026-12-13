@@ -120,9 +120,17 @@ class ApiService {
     final d=await request('POST','/api/v1/auth/google',{'id_token':idToken});
     token=d['access_token'];
   }
-  Future<void> register(String email,String password,String displayName) async {
+  Future<bool> register(String email,String password,String displayName) async {
     final d=await request('POST','/api/v1/auth/register',{'email':email,'password':password,'display_name':displayName});
+    if (d['verification_required'] == true) return false;
     token=d['access_token'];
+    return true;
+  }
+  Future<void> requestEmailVerification(String email) async {
+    await request('POST','/api/v1/auth/verify-email/request',{'email':email});
+  }
+  Future<void> requestPasswordReset(String email) async {
+    await request('POST','/api/v1/auth/password-reset/request',{'email':email});
   }
   Future<void> login(String email,String password) async {
     final d=await request('POST','/api/v1/auth/login',{'email':email,'password':password});

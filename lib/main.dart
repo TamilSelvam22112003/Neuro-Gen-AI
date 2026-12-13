@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'api_service.dart';
+import 'game_hub.dart';
 
 const teal=Color(0xFF087E80), navy=Color(0xFF17243A), bg=Color(0xFFF3F7F8);
 void main()=>runApp(const NeuroApp());
@@ -55,9 +56,21 @@ class _AuthPageState extends State<AuthPage>{
  }
  Future<void> submit()async{
   setState((){busy=true;error=null;connection=null;});
-  try{await api.setBaseUrl(server.text);if(signup){await api.register(email.text.trim(),password.text,name.text.trim());}else{await api.login(email.text.trim(),password.text);}
+  try{await api.setBaseUrl(server.text);if(signup){final created=await api.register(email.text.trim(),password.text,name.text.trim());if(!created){if(mounted)setState(()=>error='Account created. Verify your email using the link we sent, then sign in.');return;}}else{await api.login(email.text.trim(),password.text);}
    if(!mounted)return;Navigator.pushReplacement(context,MaterialPageRoute(builder:(_)=>HomePage(api:api,cameraEnabled:widget.cameraEnabled)));
   }catch(e){if(mounted)setState(()=>error=e.toString().replaceFirst('Exception: ',''));}finally{if(mounted)setState(()=>busy=false);}
+ }
+ Future<void> resendVerification()async{
+  setState((){busy=true;error=null;});
+  try{await api.setBaseUrl(server.text);await api.requestEmailVerification(email.text.trim());if(mounted)setState(()=>error='If this account needs verification, a new email has been sent.');}
+  catch(e){if(mounted)setState(()=>error=e.toString().replaceFirst('Exception: ',''));}
+  finally{if(mounted)setState(()=>busy=false);}
+ }
+ Future<void> resetPassword()async{
+  setState((){busy=true;error=null;});
+  try{await api.setBaseUrl(server.text);await api.requestPasswordReset(email.text.trim());if(mounted)setState(()=>error='If an account exists for this email, password reset instructions have been sent.');}
+  catch(e){if(mounted)setState(()=>error=e.toString().replaceFirst('Exception: ',''));}
+  finally{if(mounted)setState(()=>busy=false);}
  }
  Future<void> googleSignIn()async{
   setState((){busy=true;error=null;connection=null;});
@@ -86,6 +99,8 @@ class _AuthPageState extends State<AuthPage>{
   if(connection!=null)Text(connection!,style:const TextStyle(color:teal)),
   if(error!=null)Padding(padding:const EdgeInsets.only(top:12),child:Text(error!,style:const TextStyle(color:Colors.red))),
   const SizedBox(height:18),FilledButton(onPressed:busy?null:submit,child:Text(busy?'Please wait':signup?'Create account':'Sign in')),
+  if(!signup)Align(alignment:Alignment.centerRight,child:TextButton(onPressed:busy?null:resetPassword,child:const Text('Forgot password?'))),
+  if(signup)Align(alignment:Alignment.centerRight,child:TextButton(onPressed:busy?null:resendVerification,child:const Text('Resend verification email'))),
   OutlinedButton.icon(onPressed:busy?null:googleSignIn,icon:const Icon(Icons.account_circle_outlined),label:const Text('Continue with Google')),
   OutlinedButton(onPressed:busy?null:(){api.demo=true;Navigator.pushReplacement(context,MaterialPageRoute(builder:(_)=>HomePage(api:api,cameraEnabled:widget.cameraEnabled)));},child:const Text('Try offline demo (no server)')),
   TextButton(onPressed:()=>setState((){signup=!signup;error=null;}),child:Text(signup?'Already registered? Sign in':'New user? Create account')),
@@ -96,8 +111,8 @@ class HomePage extends StatefulWidget{final ApiService api;final bool cameraEnab
 class _HomePageState extends State<HomePage>{
  int index=0;String focus='Communication';
  @override Widget build(BuildContext context){
-  final pages=[Dashboard(api:widget.api,focus:focus,onFocus:(v)=>setState(()=>focus=v),cameraEnabled:widget.cameraEnabled),Assistant(api:widget.api),ProgressPage(api:widget.api),Profile(focus:focus,onSignOut:()=>Navigator.pushAndRemoveUntil(context,MaterialPageRoute(builder:(_)=>const WelcomePage()),(_)=>false))];
-  return Scaffold(appBar:AppBar(title:const Text('Neuro-Gen AI',style:TextStyle(fontWeight:FontWeight.w800)),actions:const [Padding(padding:EdgeInsets.only(right:18),child:Icon(Icons.health_and_safety_outlined,color:teal))]),body:pages[index],bottomNavigationBar:NavigationBar(selectedIndex:index,onDestinationSelected:(v)=>setState(()=>index=v),destinations:const[NavigationDestination(icon:Icon(Icons.home_outlined),label:'Home'),NavigationDestination(icon:Icon(Icons.chat_outlined),label:'AI assistant'),NavigationDestination(icon:Icon(Icons.insights_outlined),label:'Progress'),NavigationDestination(icon:Icon(Icons.person_outline),label:'Profile')]));
+  final pages=[Dashboard(api:widget.api,focus:focus,onFocus:(v)=>setState(()=>focus=v),cameraEnabled:widget.cameraEnabled),GameHub(api:widget.api),Assistant(api:widget.api),ProgressPage(api:widget.api),Profile(focus:focus,onSignOut:()=>Navigator.pushAndRemoveUntil(context,MaterialPageRoute(builder:(_)=>const WelcomePage()),(_)=>false))];
+  return Scaffold(appBar:AppBar(title:const Text('Neuro-Gen AI',style:TextStyle(fontWeight:FontWeight.w800)),actions:const [Padding(padding:EdgeInsets.only(right:18),child:Icon(Icons.health_and_safety_outlined,color:teal))]),body:pages[index],bottomNavigationBar:NavigationBar(selectedIndex:index,onDestinationSelected:(v)=>setState(()=>index=v),destinations:const[NavigationDestination(icon:Icon(Icons.home_outlined),label:'Home'),NavigationDestination(icon:Icon(Icons.extension_outlined),label:'Games'),NavigationDestination(icon:Icon(Icons.chat_outlined),label:'AI assistant'),NavigationDestination(icon:Icon(Icons.insights_outlined),label:'Progress'),NavigationDestination(icon:Icon(Icons.person_outline),label:'Profile')]));
  }
 }
 class Dashboard extends StatelessWidget{

@@ -1,0 +1,8 @@
+{
+  email {$TLS_CONTACT_EMAIL}
+}
+
+{$APP_DOMAIN} {
+  encode zstd gzip
+  reverse_proxy api:8000
+}

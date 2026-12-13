@@ -20,9 +20,10 @@ class _GameHubState extends State<GameHub> {
   Future<void> refresh() async {
     setState(() { loading = true; error = null; });
     try {
-      final results = await Future.wait([widget.api.gameSessions(), widget.api.nextGameTask()]);
+      final sessions = await widget.api.gameSessions();
+      final task = await widget.api.nextGameTask();
       if (!mounted) return;
-      setState(() { history = results[0]; assignment = results[1]; });
+      setState(() { history = sessions; assignment = task; });
     } catch (e) {
       if (!mounted) return;
       setState(() => error = e.toString());

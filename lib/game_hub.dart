@@ -87,7 +87,8 @@ class _GamePlayPageState extends State<_GamePlayPage> {
   late List<int> sequence;
   late List<int> options;
   late int target;
-  bool busy = false, finished = false, revealSequence = true;\n  Timer? revealTimer;
+  bool busy = false, finished = false, revealSequence = true;
+  Timer? revealTimer;
   String feedback = 'Complete the rounds at your own pace.';
   String get title => {'memory':'Memory sequence','attention':'Visual attention','pattern':'Pattern reasoning','choice':'Response choice'}[widget.gameId] ?? 'Cognitive activity';
   @override void initState() { super.initState(); started = DateTime.now(); _nextRound(); }

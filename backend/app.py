@@ -85,7 +85,10 @@ def register(x:Register):
         with connect() as c:
             cur=c.execute("INSERT INTO users(id,email,name,salt,pwhash,created) VALUES(?,?,?,?,?,?) RETURNING id",(secrets.randbits(53),x.email.lower(),x.display_name.strip(),salt.hex(),pw,datetime.now(timezone.utc).isoformat()))
             uid=cur.fetchone()["id"]
-    except sqlite3.IntegrityError: raise HTTPException(409,"Email already registered.")
+    except Exception as exc:
+        if isinstance(exc, sqlite3.IntegrityError) or getattr(exc, "sqlstate", None) == "23505":
+            raise HTTPException(409,"Email already registered.")
+        raise
     if os.getenv("REQUIRE_EMAIL_VERIFICATION", "false").lower() == "true":
         if not email_ready():
             raise HTTPException(503, "Email verification is required but SMTP is not configured.")
@@ -137,7 +140,8 @@ def get_progress(uid:int=Depends(user_id)):
 def add_progress(x:Entry,uid:int=Depends(user_id)):
     with connect() as c:
         cur=c.execute("INSERT INTO progress(user_id,area,rating,note,created) VALUES(?,?,?,?,?) RETURNING id",(uid,x.area,x.rating,x.note.strip(),datetime.now(timezone.utc).isoformat()))
-    return {"id":cur.fetchone()["id"],"saved":True}
+        entry_id=cur.fetchone()["id"]
+    return {"id":entry_id,"saved":True}
 @app.get("/api/v1/progress/report")
 def report(uid:int=Depends(user_id)):
     with connect() as c: rows=c.execute("SELECT area,rating FROM progress WHERE user_id=? ORDER BY id",(uid,)).fetchall()

@@ -56,6 +56,8 @@ def health(): return {"status":"ok","service":"neuro-gen-ai-api","version":"0.1.
 @app.post("/api/v1/auth/register")
 def register(x:Register):
     if not SECRET: raise HTTPException(503,"Server JWT_SECRET is not configured.")
+    if os.getenv("REQUIRE_EMAIL_VERIFICATION", "false").lower() == "true" and not email_ready():
+        raise HTTPException(503, "Email verification is required but SMTP is not configured.")
     salt=secrets.token_bytes(16);pw=hashlib.pbkdf2_hmac("sha256",x.password.encode(),salt,310000).hex()
     try:
         with connect() as c:

@@ -8,6 +8,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, EmailStr, Field
 
 DB=Path(os.getenv("DATABASE_PATH","neuro_gen_ai.sqlite3"))
+DATABASE_URL=os.getenv("DATABASE_URL","")
+USE_POSTGRES=DATABASE_URL.startswith(("postgres://","postgresql://"))
 SECRET=os.getenv("JWT_SECRET","")
 API_KEY=os.getenv("OPENAI_API_KEY","")
 MODEL=os.getenv("OPENAI_MODEL","gpt-4.1-mini")
@@ -15,11 +17,31 @@ GOOGLE_CLIENT_ID=os.getenv("GOOGLE_CLIENT_ID","")
 app=FastAPI(title="Neuro-Gen AI API",version="0.1.0")
 app.add_middleware(CORSMiddleware,allow_origins=os.getenv("CORS_ORIGINS","*").split(","),allow_methods=["GET","POST"],allow_headers=["*"])
 
+class _PostgresConnection:
+    def __init__(self, connection):
+        self.connection = connection
+    def __enter__(self):
+        self.connection.__enter__()
+        return self
+    def __exit__(self, exc_type, exc, tb):
+        return self.connection.__exit__(exc_type, exc, tb)
+    def execute(self, sql, params=()):
+        return self.connection.execute(sql.replace("?", "%s"), params)
+
 def connect():
+    if USE_POSTGRES:
+        import psycopg
+        from psycopg.rows import dict_row
+        return _PostgresConnection(psycopg.connect(DATABASE_URL, row_factory=dict_row))
     c=sqlite3.connect(DB);c.row_factory=sqlite3.Row;return c
+
 with connect() as c:
-    c.execute("CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,email TEXT UNIQUE NOT NULL,name TEXT NOT NULL,salt TEXT NOT NULL,pwhash TEXT NOT NULL,created TEXT NOT NULL, email_verified INTEGER NOT NULL DEFAULT 1)")
-    c.execute("CREATE TABLE IF NOT EXISTS progress(id INTEGER PRIMARY KEY,user_id INTEGER NOT NULL,area TEXT NOT NULL,rating INTEGER NOT NULL,note TEXT NOT NULL,created TEXT NOT NULL)")
+    if USE_POSTGRES:
+        c.execute("CREATE TABLE IF NOT EXISTS users(id BIGINT PRIMARY KEY,email TEXT UNIQUE NOT NULL,name TEXT NOT NULL,salt TEXT NOT NULL,pwhash TEXT NOT NULL,created TEXT NOT NULL,email_verified INTEGER NOT NULL DEFAULT 1)")
+        c.execute("CREATE TABLE IF NOT EXISTS progress(id BIGSERIAL PRIMARY KEY,user_id BIGINT NOT NULL,area TEXT NOT NULL,rating INTEGER NOT NULL,note TEXT NOT NULL,created TEXT NOT NULL)")
+    else:
+        c.execute("CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,email TEXT UNIQUE NOT NULL,name TEXT NOT NULL,salt TEXT NOT NULL,pwhash TEXT NOT NULL,created TEXT NOT NULL, email_verified INTEGER NOT NULL DEFAULT 1)")
+        c.execute("CREATE TABLE IF NOT EXISTS progress(id INTEGER PRIMARY KEY,user_id INTEGER NOT NULL,area TEXT NOT NULL,rating INTEGER NOT NULL,note TEXT NOT NULL,created TEXT NOT NULL)")
 
 def b64(v): return urlsafe_b64encode(v).decode().rstrip("=")
 def token(uid):
@@ -61,8 +83,8 @@ def register(x:Register):
     salt=secrets.token_bytes(16);pw=hashlib.pbkdf2_hmac("sha256",x.password.encode(),salt,310000).hex()
     try:
         with connect() as c:
-            cur=c.execute("INSERT INTO users(id,email,name,salt,pwhash,created) VALUES(?,?,?,?,?,?)",(secrets.randbits(53),x.email.lower(),x.display_name.strip(),salt.hex(),pw,datetime.now(timezone.utc).isoformat()))
-            uid=cur.lastrowid
+            cur=c.execute("INSERT INTO users(id,email,name,salt,pwhash,created) VALUES(?,?,?,?,?,?) RETURNING id",(secrets.randbits(53),x.email.lower(),x.display_name.strip(),salt.hex(),pw,datetime.now(timezone.utc).isoformat()))
+            uid=cur.fetchone()["id"]
     except sqlite3.IntegrityError: raise HTTPException(409,"Email already registered.")
     if os.getenv("REQUIRE_EMAIL_VERIFICATION", "false").lower() == "true":
         if not email_ready():
@@ -104,8 +126,9 @@ def google_login(x:GoogleLogin):
         if row: return {"access_token":token(row["id"]),"token_type":"bearer"}
         # Never auto-link: password registration does not prove who owns an email.
         if c.execute("SELECT 1 FROM users WHERE email=?",(email,)).fetchone(): raise HTTPException(409,"This email already has a password account. Sign in with the password.")
-        cur=c.execute("INSERT INTO users(id,email,name,salt,pwhash,created,email_verified) VALUES(?,?,?,?,?,?,1)",(secrets.randbits(53),email,claims.get("name",email)[:80],"",mark,datetime.now(timezone.utc).isoformat()))
-    return {"access_token":token(cur.lastrowid),"token_type":"bearer"}
+        cur=c.execute("INSERT INTO users(id,email,name,salt,pwhash,created,email_verified) VALUES(?,?,?,?,?,?,1) RETURNING id",(secrets.randbits(53),email,claims.get("name",email)[:80],"",mark,datetime.now(timezone.utc).isoformat()))
+        uid=cur.fetchone()["id"]
+    return {"access_token":token(uid),"token_type":"bearer"}
 @app.get("/api/v1/progress")
 def get_progress(uid:int=Depends(user_id)):
     with connect() as c: rows=c.execute("SELECT id,area,rating,note,created FROM progress WHERE user_id=? ORDER BY id DESC LIMIT 200",(uid,)).fetchall()
@@ -113,8 +136,8 @@ def get_progress(uid:int=Depends(user_id)):
 @app.post("/api/v1/progress")
 def add_progress(x:Entry,uid:int=Depends(user_id)):
     with connect() as c:
-        cur=c.execute("INSERT INTO progress(user_id,area,rating,note,created) VALUES(?,?,?,?,?)",(uid,x.area,x.rating,x.note.strip(),datetime.now(timezone.utc).isoformat()))
-    return {"id":cur.lastrowid,"saved":True}
+        cur=c.execute("INSERT INTO progress(user_id,area,rating,note,created) VALUES(?,?,?,?,?) RETURNING id",(uid,x.area,x.rating,x.note.strip(),datetime.now(timezone.utc).isoformat()))
+    return {"id":cur.fetchone()["id"],"saved":True}
 @app.get("/api/v1/progress/report")
 def report(uid:int=Depends(user_id)):
     with connect() as c: rows=c.execute("SELECT area,rating FROM progress WHERE user_id=? ORDER BY id",(uid,)).fetchall()
@@ -140,7 +163,22 @@ async def chat(x:Chat,uid:int=Depends(user_id)):
 
 # Cognitive training records. These are gameplay metrics, not clinical measurements.
 with connect() as c:
-    c.execute("""
+    if USE_POSTGRES:
+        c.execute("""
+        CREATE TABLE IF NOT EXISTS game_sessions(
+            id BIGSERIAL PRIMARY KEY,
+            user_id INTEGER NOT NULL,
+            game_id TEXT NOT NULL,
+            score INTEGER NOT NULL CHECK(score BETWEEN 0 AND 100),
+            correct INTEGER NOT NULL CHECK(correct >= 0),
+            attempts INTEGER NOT NULL CHECK(attempts > 0),
+            duration_seconds INTEGER NOT NULL CHECK(duration_seconds BETWEEN 1 AND 7200),
+            details TEXT NOT NULL DEFAULT '{}',
+            created TEXT NOT NULL
+        )
+    """)
+    else:
+        c.execute("""
         CREATE TABLE IF NOT EXISTS game_sessions(
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL,
@@ -228,19 +266,32 @@ def save_game_session(x: GameSession, uid: int = Depends(user_id)):
     with connect() as c:
         cur = c.execute(
             "INSERT INTO game_sessions(user_id,game_id,score,correct,attempts,duration_seconds,details,created) "
-            "VALUES(?,?,?,?,?,?,?,?)",
+            "VALUES(?,?,?,?,?,?,?,?) RETURNING id",
             (uid, x.game_id, x.score, x.correct, x.attempts, x.duration_seconds, details, created),
         )
-    return {"id": cur.lastrowid, "saved": True, "created_at": created}
+        session_id = cur.fetchone()["id"]
+    return {"id": session_id, "saved": True, "created_at": created}
 
 
 # Schema migration: legacy accounts are considered verified; new registrations
 # require verification only when REQUIRE_EMAIL_VERIFICATION=true.
 with connect() as _db:
-    _columns = {row["name"] for row in _db.execute("PRAGMA table_info(users)").fetchall()}
-    if "email_verified" not in _columns:
-        _db.execute("ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 1")
-    _db.execute("""CREATE TABLE IF NOT EXISTS account_tokens(
+    if USE_POSTGRES:
+        _db.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified INTEGER NOT NULL DEFAULT 1")
+        _db.execute("""CREATE TABLE IF NOT EXISTS account_tokens(
+        id BIGSERIAL PRIMARY KEY,
+        user_id INTEGER NOT NULL,
+        purpose TEXT NOT NULL,
+        token_hash TEXT NOT NULL UNIQUE,
+        expires_at TEXT NOT NULL,
+        used_at TEXT,
+        created_at TEXT NOT NULL
+    )""")
+    else:
+        _columns = {row["name"] for row in _db.execute("PRAGMA table_info(users)").fetchall()}
+        if "email_verified" not in _columns:
+            _db.execute("ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 1")
+        _db.execute("""CREATE TABLE IF NOT EXISTS account_tokens(
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         user_id INTEGER NOT NULL,
         purpose TEXT NOT NULL,

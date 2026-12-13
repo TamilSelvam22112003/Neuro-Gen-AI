@@ -41,10 +41,10 @@ class _GameHubState extends State<GameHub> {
       if (loading) const Center(child: CircularProgressIndicator()),
       if (error != null) Card(child: Padding(padding: const EdgeInsets.all(12), child: Text('Could not load training history: $error'))),
       if (assignment != null) Card(child: ListTile(
-        onTap: () => _open(context, assignment!['game_id'].toString()),
+        onTap: () => _open(context, assignment!['game_id'].toString(), suggestedDifficulty: (assignment!['difficulty'] as num?)?.toInt()),
         leading: const CircleAvatar(child: Icon(Icons.auto_awesome)),
         title: const Text('Suggested next activity'),
-        subtitle: Text('${assignment!['title'] ?? 'Start a short activity'}\n${assignment!['reason'] ?? 'A suggested activity based on your recent sessions.'}'),
+        subtitle: Text('${assignment!['title'] ?? 'Start a short activity'} • Level ${assignment!['difficulty'] ?? 2}\n${assignment!['reason'] ?? 'A suggested activity based on your recent sessions.'}'),
       )),
       const Text('Choose an activity', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
       const SizedBox(height: 8),
@@ -97,13 +97,13 @@ class _GamePlayPageState extends State<_GamePlayPage> {
   void _nextRound() {
     round++;
     if (widget.gameId == 'memory') {
-      sequence = List.generate(3 + min(2, (round - 1) ~/ 3), (_) => random.nextInt(4));
+      sequence = List.generate(min(7, 2 + difficulty + (round > 3 ? 1 : 0)), (_) => random.nextInt(4));
       target = sequence.last; options = [0, 1, 2, 3]..shuffle(random);
       revealSequence = true;
       revealTimer?.cancel();
       revealTimer = Timer(const Duration(seconds: 2), () { if (mounted && !finished) setState(() => revealSequence = false); });
     } else if (widget.gameId == 'attention') {
-      target = random.nextInt(4); options = List.generate(12, (_) => random.nextInt(4)); options[random.nextInt(options.length)] = target;
+      target = random.nextInt(4); options = List.generate(6 + difficulty * 2, (_) => random.nextInt(4)); options[random.nextInt(options.length)] = target;
     } else if (widget.gameId == 'pattern') {
       target = 0; options = [0, 1, 2, 3]..shuffle(random);
     } else {
@@ -144,7 +144,7 @@ class _GamePlayPageState extends State<_GamePlayPage> {
     final isMemory = widget.gameId == 'memory';
     final prompt = widget.gameId == 'attention' ? target : target;
     return Scaffold(appBar: AppBar(title: Text(title)), body: ListView(padding: const EdgeInsets.all(20), children: [
-      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text('Round ${min(round, 5)} of 5', style: const TextStyle(fontWeight: FontWeight.bold)), Text('Correct: $correct / $attempts')]),
+      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text('Round ${min(round, 5)} of 5 • Level ${widget.difficulty}', style: const TextStyle(fontWeight: FontWeight.bold)), Text('Correct: $correct / $attempts')]),
       const SizedBox(height: 12), LinearProgressIndicator(value: min(round, 5) / 5, minHeight: 8),
       const SizedBox(height: 24), Text(feedback, textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
       const SizedBox(height: 24),

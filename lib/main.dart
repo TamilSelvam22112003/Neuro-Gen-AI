@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'api_service.dart';
+import 'game_hub.dart';
 
 const teal=Color(0xFF087E80), navy=Color(0xFF17243A), bg=Color(0xFFF3F7F8);
 void main()=>runApp(const NeuroApp());
@@ -96,8 +97,8 @@ class HomePage extends StatefulWidget{final ApiService api;final bool cameraEnab
 class _HomePageState extends State<HomePage>{
  int index=0;String focus='Communication';
  @override Widget build(BuildContext context){
-  final pages=[Dashboard(api:widget.api,focus:focus,onFocus:(v)=>setState(()=>focus=v),cameraEnabled:widget.cameraEnabled),Assistant(api:widget.api),ProgressPage(api:widget.api),Profile(focus:focus,onSignOut:()=>Navigator.pushAndRemoveUntil(context,MaterialPageRoute(builder:(_)=>const WelcomePage()),(_)=>false))];
-  return Scaffold(appBar:AppBar(title:const Text('Neuro-Gen AI',style:TextStyle(fontWeight:FontWeight.w800)),actions:const [Padding(padding:EdgeInsets.only(right:18),child:Icon(Icons.health_and_safety_outlined,color:teal))]),body:pages[index],bottomNavigationBar:NavigationBar(selectedIndex:index,onDestinationSelected:(v)=>setState(()=>index=v),destinations:const[NavigationDestination(icon:Icon(Icons.home_outlined),label:'Home'),NavigationDestination(icon:Icon(Icons.chat_outlined),label:'AI assistant'),NavigationDestination(icon:Icon(Icons.insights_outlined),label:'Progress'),NavigationDestination(icon:Icon(Icons.person_outline),label:'Profile')]));
+  final pages=[Dashboard(api:widget.api,focus:focus,onFocus:(v)=>setState(()=>focus=v),cameraEnabled:widget.cameraEnabled),GameHub(api:widget.api),Assistant(api:widget.api),ProgressPage(api:widget.api),Profile(focus:focus,onSignOut:()=>Navigator.pushAndRemoveUntil(context,MaterialPageRoute(builder:(_)=>const WelcomePage()),(_)=>false))];
+  return Scaffold(appBar:AppBar(title:const Text('Neuro-Gen AI',style:TextStyle(fontWeight:FontWeight.w800)),actions:const [Padding(padding:EdgeInsets.only(right:18),child:Icon(Icons.health_and_safety_outlined,color:teal))]),body:pages[index],bottomNavigationBar:NavigationBar(selectedIndex:index,onDestinationSelected:(v)=>setState(()=>index=v),destinations:const[NavigationDestination(icon:Icon(Icons.home_outlined),label:'Home'),NavigationDestination(icon:Icon(Icons.extension_outlined),label:'Games'),NavigationDestination(icon:Icon(Icons.chat_outlined),label:'AI assistant'),NavigationDestination(icon:Icon(Icons.insights_outlined),label:'Progress'),NavigationDestination(icon:Icon(Icons.person_outline),label:'Profile')]));
  }
 }
 class Dashboard extends StatelessWidget{

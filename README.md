@@ -123,11 +123,12 @@ Do not commit `.env`. Use a unique randomly generated `JWT_SECRET` and PostgreSQ
 
 ### Database backup and restore
 
-`ops/backup-postgres.sh` creates a compressed PostgreSQL custom-format dump, SHA-256 checksum and local retention cleanup. Set `DATABASE_URL` and run it daily through cron/systemd. For off-site copies, configure AWS CLI credentials on the server and set `BACKUP_S3_BUCKET`; the script uploads with S3 server-side AES-256 encryption. Keep access to the backup bucket separate from the application credentials.
+`ops/backup-postgres.sh` creates a compressed PostgreSQL custom-format dump, SHA-256 checksum and local retention cleanup. With the supplied Compose stack it runs `pg_dump` inside the private database container, so PostgreSQL does not need a public port. For an externally hosted PostgreSQL instance, set `DATABASE_URL` and install `pg_dump` on the backup host. Schedule the script daily through cron/systemd. For off-site copies, configure AWS CLI credentials on the server and set `BACKUP_S3_BUCKET`; the script uploads with S3 server-side AES-256 encryption. Keep access to the backup bucket separate from the application credentials.
 
 Restore only after verifying the target database and checksum:
 ```bash
-DATABASE_URL='postgresql://...' BACKUP_FILE='/path/to/neuro-gen-ai-YYYYMMDDTHHMMSSZ.dump' RESTORE_CONFIRM=YES bash ops/restore-postgres.sh
+BACKUP_FILE='/var/backups/neuro-gen-ai/neuro-gen-ai-YYYYMMDDTHHMMSSZ.dump' RESTORE_CONFIRM=YES bash ops/restore-postgres.sh
+# For an external PostgreSQL database, also set DATABASE_URL='postgresql://...'
 ```
 Test restores periodically in a separate database. A backup that has not been restored and checked is not a verified backup.
 

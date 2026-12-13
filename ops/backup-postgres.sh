@@ -1,14 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-: "${DATABASE_URL:?DATABASE_URL must be set}"
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BACKUP_DIR="${BACKUP_DIR:-/var/backups/neuro-gen-ai}"
 RETENTION_DAYS="${RETENTION_DAYS:-14}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 mkdir -p "$BACKUP_DIR"
 FILE="$BACKUP_DIR/neuro-gen-ai-$STAMP.dump"
 
-pg_dump "$DATABASE_URL" --format=custom --compress=9 --no-owner --file="$FILE"
+if [[ -n "${DATABASE_URL:-}" ]]; then
+  pg_dump "$DATABASE_URL" --format=custom --compress=9 --no-owner --file="$FILE"
+else
+  # Uses the private PostgreSQL container; the database port need not be public.
+  docker compose -f "$ROOT_DIR/docker-compose.production.yml" exec -T db sh -c \
+    'pg_dump --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" --format=custom --compress=9 --no-owner' > "$FILE"
+fi
+
 sha256sum "$FILE" > "$FILE.sha256"
 chmod 600 "$FILE" "$FILE.sha256"
 find "$BACKUP_DIR" -type f -name 'neuro-gen-ai-*.dump*' -mtime +"$RETENTION_DAYS" -delete

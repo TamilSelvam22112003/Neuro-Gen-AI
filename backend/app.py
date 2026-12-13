@@ -172,7 +172,7 @@ with connect() as c:
         c.execute("""
         CREATE TABLE IF NOT EXISTS game_sessions(
             id BIGSERIAL PRIMARY KEY,
-            user_id INTEGER NOT NULL,
+            user_id BIGINT NOT NULL,
             game_id TEXT NOT NULL,
             score INTEGER NOT NULL CHECK(score BETWEEN 0 AND 100),
             correct INTEGER NOT NULL CHECK(correct >= 0),

@@ -114,6 +114,7 @@ def test_bounded_agent_and_adaptive_difficulty(monkeypatch, tmp_path):
     assert task.status_code == 200
     body = task.json()
     assert body["game_id"] in {"memory", "attention", "pattern", "choice"}
+    assert body["title"]
     assert 1 <= body["difficulty"] <= 5
     assert body["source"] == "rules_fallback"
 
